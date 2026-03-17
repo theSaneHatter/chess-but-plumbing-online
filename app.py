@@ -13,9 +13,9 @@ messages = {"gid0":[{"timestamp":123,"uid":"user1","content":"message1"},
                     {"timestamp":67,"uid":"user2","content":"message2"}]}
 
 
-actions = {'gid0': [{'timestamp': 123, 'uid': 'user1', 'type':{""},
+actions = {'gid0': [{'timestamp': 123, 'uid': 'user1', 'type':"",
                     "data":{"x":0,'y':0} # data only sometimes exists
-                     }]}
+					}]}
 
 app = Flask(__name__,
             template_folder="frontend/templates/",
@@ -120,7 +120,7 @@ def get_actions():
     except ValueError:
         print(f"@get_actions():unable to convert timestamp:>{timestamp}< to int")
         return {"error":"invalud time"},400
-
+    print (toSend)
     ret = toSend
     print(f"@get_actions():toSend:>{toSend}<")
   #  ret = {'date':time.time()}
@@ -135,6 +135,7 @@ def send_actions():
     print(f"@send_actions() request:>{data}<")
     gid = data.get('gid')
     uid = data.get('uid')
+    move_data = data.get('data')
     try:
         messages.get(gid)
     except TypeError:

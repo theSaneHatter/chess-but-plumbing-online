@@ -21,7 +21,11 @@ var ctx = document.getElementById("canvas").getContext("2d")
 //var grid = []
 var username = "swaggot";
 
-var devMode = false;
+var isMultiplayer = false;
+
+var userPlayer = 1;
+
+var devMode = true;
 
 var underToggle = false;
 
@@ -6588,13 +6592,29 @@ var endTurn = function() {
           p2.rotations = 2;
         }
         if (turn == 3) {
-          if (ran(2) == 0) {
-            platforms[0].grid[0][3] = new piece(9, 7, "gold", 1, "up", "resource", "main");
-            platforms[0].grid[7][4] = new piece(16, 8, "gold", 1, "up", "resource", "main");
-          } else {
-            platforms[0].grid[0][4] = new piece(9, 8, "gold", 1, "up", "resource", "main");
-            platforms[0].grid[7][3] = new piece(16, 7, "gold", 1, "up", "resource", "main");
-          }
+			if (isMultiplayer) {
+				if (userPlayer == 1) {
+					if (ran(2) == 0) {
+            			platforms[0].grid[0][3] = new piece(9, 7, "gold", 1, "up", "resource", "main");
+            			platforms[0].grid[7][4] = new piece(16, 8, "gold", 1, "up", "resource", "main");
+						send_action("spawn", {x: 9, y: 7, type: "gold", variant: 1, direction: "up", player: "resource", board: "main"});
+						send_action("spawn", {x: 16, y: 8, type: "gold", variant: 1, direction: "up", player: "resource", board: "main"});
+          			} else {
+            			platforms[0].grid[0][4] = new piece(9, 8, "gold", 1, "up", "resource", "main");
+            			platforms[0].grid[7][3] = new piece(16, 7, "gold", 1, "up", "resource", "main");
+						send_action("spawn", {x: 9, y: 8, type: "gold", variant: 1, direction: "up", player: "resource", board: "main"});
+						send_action("spawn", {x: 16, y: 7, type: "gold", variant: 1, direction: "up", player: "resource", board: "main"});
+          			}
+				}
+			} else {
+          		if (ran(2) == 0) {
+            		platforms[0].grid[0][3] = new piece(9, 7, "gold", 1, "up", "resource", "main");
+            		platforms[0].grid[7][4] = new piece(16, 8, "gold", 1, "up", "resource", "main");
+          		} else {
+            		platforms[0].grid[0][4] = new piece(9, 8, "gold", 1, "up", "resource", "main");
+            		platforms[0].grid[7][3] = new piece(16, 7, "gold", 1, "up", "resource", "main");
+          		}
+			}
         }
         if (turn == 4) {
           p1.abilities.push("move");
@@ -8258,22 +8278,36 @@ var initialize = function() {
     console.log(platforms[0].grid[x][y])
     if (!platforms[0].grid[x][y]) {
       if (i % 2 == 1) {
-        grid[x][y] = new piece(x + 9, y + 4, "tree", 1, "up", "resource", "main");
-        console.log("x: " + x + ", y: " + y + ", cx: " + (x + 9) + ", cy: " + (y + 4));
+		if (isMultiplayer) {
+			if (userPlayer == 1) {
+				grid[x][y] = new piece(x + 9, y + 4, "tree", 1, "up", "resource", "main");
+				
+				send_action("spawn", {x: x + 9, y: y + 4, type: "tree", variant: 1, direction: "up", player: "resource", board: "main"});
+			}
+		} else {
+        	grid[x][y] = new piece(x + 9, y + 4, "tree", 1, "up", "resource", "main");
+		}
       } else {
-        grid[x][y] = new piece(x + 9, y + 4, "rock", 1, "up", "resource", "main");
+		if (isMultiplayer) {
+			if (userPlayer == 1) {
+				grid[x][y] = new piece(x + 9, y + 4, "rock", 1, "up", "resource", "main");
+				
+				send_action("spawn", {x: x + 9, y: y + 4, type: "rock", variant: 1, direction: "up", player: "resource", board: "main"});
+			}
+		} else {
+        	grid[x][y] = new piece(x + 9, y + 4, "rock", 1, "up", "resource", "main");
+		}
       }
     }
   }
-  for(var i = 0; i < 8; i++) {
+  /*for(var i = 0; i < 8; i++) {
     for(var j = 0; j < 8; j++) {
       if (ran(2) == 1) {
         platforms[0].under[i][j] = new under(i + 9, j + 4, "pipework", 1, "main");
       }
     }
-  }
+  }*/
 };
-initialize();
 
 
 var sheetReference = [{item: "pipe", sheet: "pipe"}, {item: "chest", sheet: "production"}, {item: "generator", sheet: "production"}, {item: "harvester", sheet: "production"}, {item: "devastator", sheet: "production"}, {item: "appraiser", sheet: "production"}, {item: "chipper", sheet: "production"}, {item: "woodcutter", sheet: "production", mod: 2}, {item: "cannon", sheet: "pipe"}];
@@ -8583,8 +8617,11 @@ var place_phase = function() {
               var selectedPlatform = getPlatform(x, y)
               var px = getCoordsOnPlatform(x, y).x;
               var py = getCoordsOnPlatform(x, y).y;
-     		      selectedPlatform.grid[px][py] = new piece(x + 1, y + 1, currentItems[itemSelected - 1].item, currentVariant, rot, activePlayer, "main");
-              currentItems[itemSelected - 1].amount --;
+     		  selectedPlatform.grid[px][py] = new piece(x + 1, y + 1, currentItems[itemSelected - 1].item, currentVariant, rot, activePlayer, "main");
+              if (isMultiplayer) {
+			  	send_action("place", {x: x + 1, y: y + 1, type: currentItems[itemSelected - 1].item, variant: currentVariant, direction: rot, player: activePlayer, board: "main"});
+			  }
+				currentItems[itemSelected - 1].amount --;
             }
           }
         }
@@ -8640,7 +8677,8 @@ var place_phase = function() {
                 var px = getCoordsOnPlatform(x + tiles[i].position.x, y + tiles[i].position.y).x;
                 var py = getCoordsOnPlatform(x + tiles[i].position.x, y + tiles[i].position.y).y;
      		        selectedPlatform.grid[px][py] = new piece(x + tiles[i].position.x + 1, y + tiles[i].position.y + 1, tiles[i].name, currentVariant, tiles[i].rotation, activePlayer, "main");
-                console.log("new piece(" + (x + tiles[i].position.x + 1) + ", " + (y + tiles[i].position.y + 1) + ", " + tiles[i].name + ", " + currentVariant + ", " + tiles[i].rotation + ")");
+                send_action("place", {x: x + tiles[i].position.x + 1, y: y + tiles[i].position.y + 1, type: tiles[i].name, variant: currentVariant, direction: tiles[i].rotation, player: activePlayer, board: "main"});
+				  console.log("new piece(" + (x + tiles[i].position.x + 1) + ", " + (y + tiles[i].position.y + 1) + ", " + tiles[i].name + ", " + currentVariant + ", " + tiles[i].rotation + ")");
               }
               currentItems[itemSelected - 1].amount --;
             }
@@ -9049,6 +9087,9 @@ var scan = function() {
             } else {
               target.autoOutConfig = "up";
             }
+			if (isMultiplayer) {
+				send_action("editAutoOut", {x: target.x, y: target.y, active: target.isAutoOut, newRot: target.autoOutConfig});
+			}
           }
           ctx.fillStyle = "rgb(130, 20, 0)";
           ctx.fillRect(160 * sf, 405 * sf, 320 * sf, 75 * sf);
@@ -9115,6 +9156,9 @@ var scan = function() {
             } else {
               target.isAutoOut = true;
             }
+			if (isMultiplayer) {
+				send_action("editAutoOut", {x: target.x, y: target.y, active: target.isAutoOut, newRot: target.autoOutConfig});
+			}
           }
 
 
@@ -9163,6 +9207,9 @@ var scan = function() {
               } else {
                 target.autoOutConfig = "up";
               }
+			  	if (isMultiplayer) {
+					send_action("editAutoOut", {x: target.x, y: target.y, active: target.isAutoOut, newRot: target.autoOutConfig});
+				}
             }
           }
           ctx.strokeRect(350 * sf, 430 * sf, 20 * sf, 20 * sf);
@@ -11274,6 +11321,9 @@ var rotation = function() {
             } else {
               target.direction = "up";
             }
+			if (isMultiplayer) {
+				send_action("rotate", {x: target.x, y: target.y, newRot: target.direction})
+			}
             if (target.hasSpecialRot != undefined) {
               if (target.hasSpecialRot) {
                 target.specialRot();
@@ -11321,6 +11371,9 @@ var rotation = function() {
             } else {
               target.variant = 1;
             }
+			if (isMultiplayer) {
+				send_action("changeVariant", {x: target.x, y: target.y, newVariant: target.variant});
+			}
             console.log("FLASHED VALUES")
             target.flashValues();
           }
@@ -11655,13 +11708,133 @@ var playerStats = function() {
 
   ctx.textAlign = "center";
   ctx.fillText("Turn: " + turn, 77.5 * sf, 480 * sf);
-}
+};
 
+var whereAt = "mainMenu";
+var menuCycle = 0;
+var mainMenu = function() {
+	ctx.fillStyle = "rgb(10, 35, 80)";
+	ctx.fillRect(0, 0, 500 * sf, 500 * sf);
+	
+	var rad = 250 + Math.sin(menuCycle / 180) * 150;
+	
+	ctx.fillStyle = "rgb(0, 0, 0)";
+	ctx.beginPath();
+	ctx.arc((250 + Math.cos(menuCycle / 60) * rad) * sf, (250 + Math.sin(menuCycle / 60) * rad) * sf, rad * sf, 0, Math.PI * 2, false);
+	ctx.fill();
+	ctx.beginPath();
+	ctx.arc((250 + Math.cos(menuCycle / 60 + Math.PI) * rad) * sf, (250 + Math.sin(menuCycle / 60 + Math.PI) * rad) * sf, rad * sf, 0, Math.PI * 2, false);
+	ctx.fill();
+	
+	ctx.fillStyle = "rgb(150, 130, 210)";
+	ctx.font = (35 * sf) + "px Courier New";
+	ctx.textAlign = "center";
+	ctx.fillText("Chess But Plumbing", 250 * sf, 50 * sf);
+	
+	ctx.fillStyle = "rgb(150, 10, 40)";
+	ctx.fillRect(130 * sf, 160 * sf, 240 * sf, 40 * sf);
+	ctx.fillRect(130 * sf, 240 * sf, 240 * sf, 40 * sf);
+	
+	ctx.fillStyle = "rgb(150, 130, 210)";
+	ctx.font = (20 * sf) + "px Courier New";
+	ctx.textAlign = "center";
+	ctx.fillText("Play Singleplayer", 250 * sf, 185 * sf);
+	ctx.fillText("Play Multiplayer", 250 * sf, 265 * sf);
+	
+	ctx.strokeStyle = "rgb(200, 150, 30)";
+	ctx.lineWidth = 1 * sf;
+	if (mouseInside(130 * sf, 160 * sf, 240 * sf, 40 * sf)) {
+		ctx.lineWidth = 3 * sf;
+		if (md) {
+			md = false;
+			isMultiplayer = false;
+			queueTransition(120, "playing");
+			initialize();
+		}
+	}
+	ctx.strokeRect(130 * sf, 160 * sf, 240 * sf, 40 * sf);
+	
+	ctx.lineWidth = 1 * sf;
+	if (mouseInside(130 * sf, 240 * sf, 240 * sf, 40 * sf)) {
+		ctx.lineWidth = 3 * sf;
+		if (md) {
+			md = false;
+			isMultiplayer = true;
+			queueTransition(120, "playing");
+			initialize();
+		}
+	}
+	ctx.strokeRect(130 * sf, 240 * sf, 240 * sf, 40 * sf);
+	
+	ctx.fillStyle = "rgb(200, 200, 200)";
+	ctx.font = (25 * sf) + "px Courier New";
+	ctx.textAlign = "left";
+	ctx.fillText("Current username: " + username, 12 * sf, 385 * sf);
+	ctx.fillStyle = "rgb(230, 230, 230)";
+	ctx.fillRect(10 * sf, 400 * sf, 180 * sf, 30 * sf)
+	ctx.font = (18 * sf) + "px Courier New";
+	ctx.textAlign = "center";
+	ctx.fillStyle = "rgb(0, 0, 0)";
+	ctx.fillText("Change Username", 100 * sf, 420 * sf);
+	
+	ctx.strokeStyle = "rgb(0, 0, 0)";
+	ctx.lineWidth = 1 * sf;
+	if (mouseInside(10 * sf, 400 * sf, 180 * sf, 30 * sf)) {
+		ctx.lineWidth = 3 * sf;
+		if (md) {
+			md = false;
+			var p = prompt("What do you want to change your username to?");
+			if (p != null) {
+				username = p;
+			}
+		}
+	}
+	ctx.strokeRect(10 * sf, 400 * sf, 180 * sf, 30 * sf);
+	
+	ctx.textAlign = "left";
+	
+	menuCycle += 1.5 + Math.sin(menuCycle / 180) * 0.5;
+};
 
+var inTransition = false;
+var transitionTime = 0;
+var transitionStartTime = 0;
+var transitionTrigger = 0;
 
+var doTransition = function() {
+	var halfProg = transitionStartTime / 2;
+	var radius = 400;
+	var dist = 650;
+	if (transitionStartTime / transitionTime > 2) {
+		ctx.fillStyle = "rgb(0, 0, 0)";
+		ctx.beginPath();
+		ctx.arc((250 + dist - Math.sin((transitionTime / halfProg) * Math.PI * 0.5) * dist) * sf, (250) * sf, radius * sf, 0, Math.PI * 2, false);
+		ctx.fill();
+	} else {
+		ctx.fillStyle = "rgb(0, 0, 0)";
+		ctx.beginPath();
+		ctx.arc((250) * sf, (250 + Math.sin(((transitionTime - halfProg) / halfProg) * Math.PI * 0.5) * dist) * sf, radius * sf, 0, Math.PI * 2, false);
+		ctx.fill();
+	}
+	transitionTime ++;
+	if (transitionTime >= transitionStartTime) {
+		transitionTime = 0;
+		inTransition = false;
+	}
+	if (transitionTrigger) {
+		if (transitionTime >= halfProg) {
+			whereAt = transitionTrigger;
+			transitionTrigger = 0;
+		}
+	}
+};
 
-
-
+var queueTransition = function(time, place) {
+	inTransition = true;
+	transitionTime = 0;
+	transitionStartTime = time;
+	transitionTrigger = place;
+};
 
 
 var backgroundBalls = [];
@@ -11867,7 +12040,7 @@ var isSplitting = false;
 var splitTime = 0;
 
 var gameId = "not found";
-var lastTimestamp = 1;
+var lastMessageTimestamp = 1;
 
 var startGame = async function() {
 	const response = await fetch ("/get_gid",{})
@@ -11878,11 +12051,11 @@ var startGame = async function() {
 startGame();
 
 var send_message = async function(gid,uid,content) {
-	console.log("gid: " + gameId + ", content: " + content + ", uid: " + uid);
+	console.log("gid: " + gameId.gid + ", content: " + content + ", uid: " + uid);
 	const response = await fetch("/send_message", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ "gid":gid,"content":content, "uid":uid})
+        body: JSON.stringify({ "gid":gameId.gid,"content":content, "uid":uid})
         });
 const resJs = await response.json()
 console.log(resJs)
@@ -11892,26 +12065,116 @@ var get_messages = async function(gid,timestamp){
   const response = await fetch ("/get_messages",{
       method:"POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ "gid":gid, "timestamp":timestamp})
+      body: JSON.stringify({ "gid":gameId.gid, "timestamp":timestamp})
   })
   const resJson = await response.json()
   console.log(resJson)
 		
 	for(var i = 0; i < resJson.length; i++) {
-		if (resJson[i].timestamp >= lastTimestamp) {
-			lastTimestamp = resJson[i].timestamp;
+		if (resJson[i].timestamp >= lastMessageTimestamp) {
+			lastMessageTimestamp = resJson[i].timestamp;
 			messages.push({player: resJson[i].uid, msg: resJson[i].content, time: resJson[i].timestamp});
 		}
 	}
 
+};
+
+var send_action = async function(type, data) {
+	console.log("gid: " + gameId.gid + "type: " + type + "data: " + data);
+	const response = await fetch("/send_actions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ "gid":gameId.gid, "uid": username, "type":type, "data":data})
+        });
+const resJs = await response.json()
+console.log(resJs)
+};
+
+var lastActionTimestamp = 1;
+
+var get_actions = async function(gid,timestamp){
+  const response = await fetch ("/get_actions",{
+      method:"POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ "gid":gameId.gid, "timestamp":timestamp})
+  })
+  const resJson = await response.json()
+  console.log(resJson)
+		
+	for(var i = 0; i < resJson.length; i++) {
+		if (resJson[i].timestamp >= lastActionTimestamp) {
+			lastActionTimestamp = resJson[i].timestamp;
+			handleAction(resJson[i]);
+		}
+	}
+
+};
+
+var handleAction = function(action) {
+	if (action.uid != username) {
+		if (action.type === "end turn") {
+			endTurn();
+		} else if (action.type === "spawn") {
+			//{x: 9, y: 7, type: "gold", variant: 1, direction: "up", player: "resource", board: "main"}
+			var d = action.data;
+			var p = getCoordsOnPlatform(d.x, d.y);
+			if (p) {
+				p.platform.grid[p.x - 1][p.y - 1] = new piece(d.x, d.y, d.type, d.variant, d.direction, d.player, d.board);
+			}
+		} else if (action.type === "place") {
+			var d = action.data;
+			var p = getCoordsOnPlatform(d.x, d.y);
+			if (p) {
+				p.platform.grid[p.x - 1][p.y - 1] = new piece(d.x, d.y, d.type, d.variant, d.direction, d.player, d.board);
+			}
+		} else if (action.type === "editAutoOut") {
+			var d = action.data;
+			var p = getCoordsOnPlatform(d.x, d.y);
+			if (p) {
+				p.platform.grid[p.x - 1][p.y - 1].autoOutConfig = d.newRot;
+				p.platform.grid[p.x - 1][p.y - 1].isAutoOut = d.active;
+			}
+		} else if (action.type === "rotate") {
+			var d = action.data;
+			var p = getCoordsOnPlatform(d.x, d.y);
+			if (p) {
+				p.platform.grid[p.x - 1][p.y - 1].direction = d.newRot;
+				
+				if (p.platform.grid[p.x - 1][p.y - 1].hasSpecialRot != undefined) {
+              		if (p.platform.grid[p.x - 1][p.y - 1].hasSpecialRot) {
+              		  p.platform.grid[p.x - 1][p.y - 1].specialRot();
+              		}
+            	}
+				if (p.platform.grid[p.x - 1][p.y - 1].flashValues != undefined) {
+            		p.platform.grid[p.x - 1][p.y - 1].flashValues();
+          		}
+          	}
+		} else if (action.type === "changeVariant") {
+			var d = action.data;
+			var p = getCoordsOnPlatform(d.x, d.y);
+			if (p) {
+				p.platform.grid[p.x - 1][p.y - 1].variant = d.newVariant;
+				if (p.platform.grid[p.x - 1][p.y - 1].hasSpecialRot != undefined) {
+              		if (p.platform.grid[p.x - 1][p.y - 1].hasSpecialRot) {
+              		  p.platform.grid[p.x - 1][p.y - 1].specialRot();
+              		}
+            	}
+				if (p.platform.grid[p.x - 1][p.y - 1].flashValues != undefined) {
+            		p.platform.grid[p.x - 1][p.y - 1].flashValues();
+          		}
+			}
+		}
+	}
 }
 
 setInterval(async function() {
-	if (gameId != "not found") {
-	get_messages(gameId.gid, lastTimestamp);
+	//runs if connected to the game
+	if (gameId != "not found" && whereAt == "playing") {
+		get_messages(gameId.gid, lastMessageTimestamp);
+		//send_action("end turn", {content: "test"});
+		get_actions(gameId.gid, lastActionTimestamp);
 	}
 }, 500);
-
 
 var loop = function() {
   screenWidth = window.innerWidth
@@ -11937,6 +12200,9 @@ var loop = function() {
 	
 	
 	sf = size / 500
+if (whereAt == "mainMenu") {
+	mainMenu();
+} else if (whereAt == "playing") {
   if (backgroundType == "balls :3") {
     ctx.fillStyle = "rgb(5, 10, 20)";
     ctx.fillRect(0, 0, 500 * sf, 400 * sf)
@@ -12199,28 +12465,80 @@ var loop = function() {
         [0, 0, 0, 0, a, b, c, d, e, f]]
         var main = platforms[0];
         var np = new platform(7, 2, 10, 10, "main", {tiles: {p1: {pipe: {cost: p1pipecost}, production: {cost: p1prodcost}}, p2: {pipe: {cost: p2pipecost}, production: {cost: p2prodcost}}}});
-        np.grid[4][8] = new piece(12, 11, "p1 base expansion", {info: {x: 14, y: 12}, storage: {x: 11, y: 12}}, "up", 1, "main");
-        np.grid[5][8] = new piece(13, 11, "p1 base expansion", {info: {x: 14, y: 12}, storage: {x: 11, y: 12}}, "right", 1, "main");
-        np.grid[4][9] = new piece(12, 12, "p1 base expansion", {info: {x: 14, y: 12}, storage: {x: 11, y: 12}}, "left", 1, "main");
-        np.grid[5][9] = new piece(13, 12, "p1 base expansion", {info: {x: 14, y: 12}, storage: {x: 11, y: 12}}, "down", 1, "main");
+        
+		if (isMultiplayer) {
+			if (userPlayer == 1) {
+				np.grid[4][8] = new piece(12, 11, "p1 base expansion", {info: {x: 14, y: 12}, storage: {x: 11, y: 12}}, "up", 1, "main");
+        		np.grid[5][8] = new piece(13, 11, "p1 base expansion", {info: {x: 14, y: 12}, storage: {x: 11, y: 12}}, "right", 1, "main");
+        		np.grid[4][9] = new piece(12, 12, "p1 base expansion", {info: {x: 14, y: 12}, storage: {x: 11, y: 12}}, "left", 1, "main");
+        		np.grid[5][9] = new piece(13, 12, "p1 base expansion", {info: {x: 14, y: 12}, storage: {x: 11, y: 12}}, "down", 1, "main");
+				
+				send_action("spawn", {x: 12, y: 11, type: "p1 base expansion", variant: {info: {x: 14, y: 12}, storage: {x: 11, y: 12}}, direction: "up", player: 1, board: "main"});
+				send_action("spawn", {x: 13, y: 11, type: "p1 base expansion", variant: {info: {x: 14, y: 12}, storage: {x: 11, y: 12}}, direction: "right", player: 1, board: "main"});
+				send_action("spawn", {x: 12, y: 12, type: "p1 base expansion", variant: {info: {x: 14, y: 12}, storage: {x: 11, y: 12}}, direction: "left", player: 1, board: "main"});
+				send_action("spawn", {x: 13, y: 12, type: "p1 base expansion", variant: {info: {x: 14, y: 12}, storage: {x: 11, y: 12}}, direction: "down", player: 1, board: "main"});
 
-        np.grid[4][0] = new piece(12, 3, "p2 base expansion", {info: {x: 11, y: 3}, storage: {x: 14, y: 3}}, "up", 2, "main");
-        np.grid[5][0] = new piece(13, 3, "p2 base expansion", {info: {x: 11, y: 3}, storage: {x: 14, y: 3}}, "right", 2, "main");
-        np.grid[4][1] = new piece(12, 4, "p2 base expansion", {info: {x: 11, y: 3}, storage: {x: 14, y: 3}}, "left", 2, "main");
-        np.grid[5][1] = new piece(13, 4, "p2 base expansion", {info: {x: 11, y: 3}, storage: {x: 14, y: 3}}, "down", 2, "main");
+        		np.grid[4][0] = new piece(12, 3, "p2 base expansion", {info: {x: 11, y: 3}, storage: {x: 14, y: 3}}, "up", 2, "main");
+        		np.grid[5][0] = new piece(13, 3, "p2 base expansion", {info: {x: 11, y: 3}, storage: {x: 14, y: 3}}, "right", 2, "main");
+        		np.grid[4][1] = new piece(12, 4, "p2 base expansion", {info: {x: 11, y: 3}, storage: {x: 14, y: 3}}, "left", 2, "main");
+        		np.grid[5][1] = new piece(13, 4, "p2 base expansion", {info: {x: 11, y: 3}, storage: {x: 14, y: 3}}, "down", 2, "main");
+				
+				send_action("spawn", {x: 12, y: 3, type: "p2 base expansion", variant: {info: {x: 14, y: 12}, storage: {x: 11, y: 12}}, direction: "up", player: 2, board: "main"});
+				send_action("spawn", {x: 13, y: 3, type: "p2 base expansion", variant: {info: {x: 14, y: 12}, storage: {x: 11, y: 12}}, direction: "right", player: 2, board: "main"});
+				send_action("spawn", {x: 12, y: 4, type: "p2 base expansion", variant: {info: {x: 14, y: 12}, storage: {x: 11, y: 12}}, direction: "left", player: 2, board: "main"});
+				send_action("spawn", {x: 13, y: 4, type: "p2 base expansion", variant: {info: {x: 14, y: 12}, storage: {x: 11, y: 12}}, direction: "down", player: 2, board: "main"});
 
-        np.grid[4][4] = new piece(12, 7, "rock", 0, 0, "resource", "main");
-        np.grid[4][5] = new piece(12, 8, "rock", 0, 0, "resource", "main");
-        np.grid[5][4] = new piece(13, 7, "rock", 0, 0, "resource", "main");
-        np.grid[5][5] = new piece(13, 8, "rock", 0, 0, "resource", "main");
+        		np.grid[4][4] = new piece(12, 7, "rock", 0, 0, "resource", "main");
+        		np.grid[4][5] = new piece(12, 8, "rock", 0, 0, "resource", "main");
+        		np.grid[5][4] = new piece(13, 7, "rock", 0, 0, "resource", "main");
+        		np.grid[5][5] = new piece(13, 8, "rock", 0, 0, "resource", "main");
+				
+				send_action("spawn", {x: 12, y: 7, type: "rock", variant: 0, direction: 0, player: "resource", board: "main"});
+				send_action("spawn", {x: 12, y: 8, type: "rock", variant: 0, direction: 0, player: "resource", board: "main"});
+				send_action("spawn", {x: 13, y: 7, type: "rock", variant: 0, direction: 0, player: "resource", board: "main"});
+				send_action("spawn", {x: 13, y: 8, type: "rock", variant: 0, direction: 0, player: "resource", board: "main"});
+			}
+		} else {
+			np.grid[4][8] = new piece(12, 11, "p1 base expansion", {info: {x: 14, y: 12}, storage: {x: 11, y: 12}}, "up", 1, "main");
+        	np.grid[5][8] = new piece(13, 11, "p1 base expansion", {info: {x: 14, y: 12}, storage: {x: 11, y: 12}}, "right", 1, "main");
+        	np.grid[4][9] = new piece(12, 12, "p1 base expansion", {info: {x: 14, y: 12}, storage: {x: 11, y: 12}}, "left", 1, "main");
+        	np.grid[5][9] = new piece(13, 12, "p1 base expansion", {info: {x: 14, y: 12}, storage: {x: 11, y: 12}}, "down", 1, "main");
 
-        if (ran(2) == 0) {
-          np.grid[1][4] = new piece(9, 7, "gold", 1, "up", "resource", "main");
-          np.grid[8][5] = new piece(16, 8, "gold", 1, "up", "resource", "main");
-        } else {
-          np.grid[1][5] = new piece(9, 8, "gold", 1, "up", "resource", "main");
-          np.grid[8][4] = new piece(16, 7, "gold", 1, "up", "resource", "main");
-        }
+        	np.grid[4][0] = new piece(12, 3, "p2 base expansion", {info: {x: 11, y: 3}, storage: {x: 14, y: 3}}, "up", 2, "main");
+        	np.grid[5][0] = new piece(13, 3, "p2 base expansion", {info: {x: 11, y: 3}, storage: {x: 14, y: 3}}, "right", 2, "main");
+        	np.grid[4][1] = new piece(12, 4, "p2 base expansion", {info: {x: 11, y: 3}, storage: {x: 14, y: 3}}, "left", 2, "main");
+        	np.grid[5][1] = new piece(13, 4, "p2 base expansion", {info: {x: 11, y: 3}, storage: {x: 14, y: 3}}, "down", 2, "main");
+
+        	np.grid[4][4] = new piece(12, 7, "rock", 0, 0, "resource", "main");
+        	np.grid[4][5] = new piece(12, 8, "rock", 0, 0, "resource", "main");
+        	np.grid[5][4] = new piece(13, 7, "rock", 0, 0, "resource", "main");
+        	np.grid[5][5] = new piece(13, 8, "rock", 0, 0, "resource", "main");
+		}
+		if (isMultiplayer) {
+			if (userPlayer == 1) {
+				if (ran(2) == 0) {
+          			np.grid[1][4] = new piece(9, 7, "gold", 1, "up", "resource", "main");
+          			np.grid[8][5] = new piece(16, 8, "gold", 1, "up", "resource", "main");
+					
+					send_action("spawn", {x: 9, y: 7, type: "gold", variant: 1, direction: "up", player: "resource", board: "main"});
+					send_action("spawn", {x: 16, y: 8, type: "gold", variant: 1, direction: "up", player: "resource", board: "main"});
+        		} else {
+          			np.grid[1][5] = new piece(9, 8, "gold", 1, "up", "resource", "main");
+          			np.grid[8][4] = new piece(16, 7, "gold", 1, "up", "resource", "main");
+					
+					send_action("spawn", {x: 9, y: 8, type: "gold", variant: 1, direction: "up", player: "resource", board: "main"});
+					send_action("spawn", {x: 16, y: 7, type: "gold", variant: 1, direction: "up", player: "resource", board: "main"});
+        		}
+			}
+		} else {
+        	if (ran(2) == 0) {
+        	  np.grid[1][4] = new piece(9, 7, "gold", 1, "up", "resource", "main");
+        	  np.grid[8][5] = new piece(16, 8, "gold", 1, "up", "resource", "main");
+        	} else {
+        	  np.grid[1][5] = new piece(9, 8, "gold", 1, "up", "resource", "main");
+       		  np.grid[8][4] = new piece(16, 7, "gold", 1, "up", "resource", "main");
+        	}
+		}
 
         for(var i = 0; i < 4; i++) {
           for(var j = 0; j < 4; j++) {
@@ -12300,6 +12618,8 @@ var loop = function() {
   for(var i = 0; i < projs.length; i++) {
     projs[i].draw();
   }
+  
+  if (userPlayer == activePlayer || !isMultiplayer) {
   
   if (mode == "placing") {
   	place_phase();
@@ -12476,6 +12796,9 @@ var loop = function() {
       if (md) {
         md = false;
         endTurn();
+		if (isMultiplayer) {
+			send_action("end turn");
+		}
         for(var i = 0; i < 20; i++) {
           backgroundBalls.push(new backgroundBall(i * 25 + 12.5, 500, rand(2) - 1, -5 + rand(1), 20 + ran(7), 300))
         }
@@ -12533,10 +12856,15 @@ var loop = function() {
       isPicking = false;
     }
   }
-  
+  }
   if (chatToggle) {
   	chat();
   }
+}
+	
+if (inTransition) {
+	doTransition();
+}
   
   
   
