@@ -25,7 +25,7 @@ var isMultiplayer = false;
 
 var userPlayer = 1;
 
-var devMode = true;
+var devMode = false;
 
 var underToggle = false;
 
@@ -550,6 +550,10 @@ platform.prototype.render = function() {
             ctx.arc((x + 25) * sf, y * sf, 2 * sf, 0, Math.PI * 2, false);
             ctx.fill();
           }
+		  if (p.isActivating) {
+			p.activationTime ++;
+			  p.actionDraw(p.activationTime, ((this.x + ist) * 25), ((this.y + jst) * 25));
+		  }
         }
       }
     }
@@ -574,7 +578,7 @@ var accessPoint = function(x, y, level) {
   } else {
     for (var i = 0; i < platforms.length; i++) {
       if (platforms[i].x < x && platforms[i].x + platforms[i].w >= x && platforms[i].y < y && platforms[i].y + platforms[i].h >= y) {
-        var ox = x - platforms[i].x;
+		  var ox = x - platforms[i].x;
         var oy = y - platforms[i].y;
         result = platforms[i].grid[ox - 1][oy - 1]
       }
@@ -740,6 +744,9 @@ var piece = function(x, y, type, variant, direction, player, level) {
   this.level = level;
 
   this.hasBeenDamaged = false;
+	
+  this.isActivating = false;
+  this.activationTime = 0;
   
   this.demolish = function() {
     this.die();
@@ -907,6 +914,11 @@ var piece = function(x, y, type, variant, direction, player, level) {
             ctx.fillRect((x + 25) * sf, (y + 8 + Math.sin(time * Math.PI / 6) * 2.5) * sf, (200, 9 - Math.sin(time * Math.PI / 6) * 5) * sf);
           }
         }
+		if (this.activationTime >= 235) {
+			this.isActivating = false;
+			this.activationTime = 0;
+		}
+		
       }
     }
 
@@ -2573,6 +2585,10 @@ var piece = function(x, y, type, variant, direction, player, level) {
           ctx.fillRect((x + 25) * sf, (y + 5) * sf, (10 + (this.lastEndRange - 1) * 25) * sf, 15 * sf);
         }
       }
+	  if (this.activationTime >= 50) {
+			this.isActivating = false;
+			this.activationTime = 0;
+		}
     }
   } else if (this.type == "cannon") {
     this.health = 3;
@@ -2703,6 +2719,10 @@ var piece = function(x, y, type, variant, direction, player, level) {
           particles.push(new particle(x + 12.5 + Math.cos(o) * 14, y + 12.5 + Math.sin(o) * 14, 2 + rand(3), 40, {color: "rgb(255, " + ran(255) + ", 0)", shape: "circle", velocity: {mx: Math.cos(o) * rand(4), my: Math.sin(o) * rand(4)}}));
         }
       }
+	  if (this.activationTime >= 2) {
+			this.isActivating = false;
+			this.activationTime = 0;
+		}
     }
     
     this.draw = function(x, y) {
@@ -4057,9 +4077,10 @@ var piece = function(x, y, type, variant, direction, player, level) {
           ctx.strokeStyle = "rgba(100, 160, 255, " + ((60 - t) / 30 * 0.7) + ")";
           ctx.lineWidth = ((60 - t) / 30 * 2) * sf;
         }
-        if (t > 60) {
-          this.drawingAction = false;
-        }
+        if (this.activationTime >= 60) {
+			this.isActivating = false;
+			this.activationTime = 0;
+		}
         ctx.beginPath();
         ctx.moveTo((x + 12.5 + Math.cos(a) * 12.5) * sf, (y + 12.5 + Math.sin(a) * 12.5) * sf);
         ctx.lineTo((x + 12.5 + Math.cos(a) * (12.5 + 25 * this.range)) * sf, (y + 12.5 + Math.sin(a) * (12.5 + 25 * this.range)) * sf);
@@ -4235,6 +4256,10 @@ var piece = function(x, y, type, variant, direction, player, level) {
           }
         }
         ctx.stroke();
+		if (this.activationTime >= 120) {
+			this.isActivating = false;
+			this.activationTime = 0;
+		}
       }
     };
     this.eotDraw = function(x, y) {
@@ -5149,6 +5174,11 @@ var piece = function(x, y, type, variant, direction, player, level) {
       ctx.beginPath();
       ctx.arc((x + 12.5) * sf, (y + 12.5) * sf, 50 * sf, 0, Math.PI * 2, false);
       ctx.fill();
+	  
+	  if (this.activationTime >= 135) {
+			this.isActivating = false;
+			this.activationTime = 0;
+		}
     };
     this.hasDoneEot = false;
     this.eot = function() {
@@ -8796,11 +8826,6 @@ var lock = {
 
 
 
-var drawingAction = false;
-var actionTime = 0;
-
-
-
 var routeMode = "selecting";
 var tempOutput = 0;
 
@@ -8990,19 +9015,15 @@ var scan = function() {
             if (md) {
               md = false;
               target.action();
-              drawingAction = true;
-              actionTime = 0;
+              target.isActivating = true;
+              target.activationTime = 0;
+				if (isMultiplayer) {
+					send_action("activate", {x: target.x, y: target.y});
+				}
             }
           }
           ctx.strokeRect(15 * sf, (ioffset) * sf, 70 * sf, 18 * sf);
 
-
-
-
-          if (drawingAction) {
-            actionTime ++;
-            target.actionDraw(actionTime, (target.x - 1) * 25, (target.y - 1) * 25);
-          }
           ioffset += 20;
         } else if (ilist[i] == "energy") {
           ctx.fillStyle = "rgb(0, 0, 0)";      
@@ -9026,6 +9047,9 @@ var scan = function() {
               } else {
                 target.mode = 1;
               }
+			  if (isMultiplayer) {
+				  send_action("changeMode", {x: target.x, y: target.y, newMode: target.mode});
+			  }
             }
           }
           ctx.strokeRect(15 * sf, (ioffset) * sf, 105 * sf, 18 * sf);
@@ -9398,6 +9422,9 @@ var scan = function() {
               if (md) {
                 md = false;
                 target.targets = [];
+				 if (isMultiplayer) {
+				 	send_action("changeTargeting", {x: target.x, y: target.y, newTargeting: target.targets});
+				 }
               }
             }
             ctx.strokeRect(305 * sf, 420 * sf, 90 * sf, 25 * sf);
@@ -9459,6 +9486,9 @@ var scan = function() {
                   isTargeting = false;
                 }
               }
+			  if (isMultiplayer) {
+				 send_action("changeTargeting", {x: target.x, y: target.y, newTargeting: target.targets});
+				}
             }
 
           }
@@ -9521,6 +9551,9 @@ var scan = function() {
               if (target.currentRouting.length > 0) {
                 target.currentRouting.pop();
               }
+			  if (isMultiplayer) {
+			  	send_action("changeRouting", {x: target.x, y: target.y, newRouting: target.currentRouting});
+			  }
             }
           }
           ctx.strokeRect(175 * sf, 435 * sf, 80 * sf, 25 * sf);
@@ -9532,6 +9565,9 @@ var scan = function() {
             if (md) {
               md = false;
               target.currentRouting = [];
+				if (isMultiplayer) {
+			  	send_action("changeRouting", {x: target.x, y: target.y, newRouting: target.currentRouting});
+			  }
             }
           }
           ctx.strokeRect(260 * sf, 450 * sf, 80 * sf, 25 * sf);
@@ -9593,6 +9629,9 @@ var scan = function() {
                   md = false;
                   target.currentRouting.push({out: {x: tempOutput.x, y: tempOutput.y}, input: {x: ts[brick].x, y: ts[brick].y}});
                   routeMode = "selecting";
+					if (isMultiplayer) {
+			  			send_action("changeRouting", {x: target.x, y: target.y, newRouting: target.currentRouting});
+			  		}
                 }
               }
             }
@@ -9861,6 +9900,13 @@ var sequencing = function() {
   if (mouseInside(435 * sf, 405 * sf, 45 * sf, 75 * sf)) {
     ctx.lineWidth = 3 * sf;
     if (md) {
+		if (isMultiplayer) {
+			var tempSequence = [];
+			for(var i = 0; i < currentSequence.length; i++) {
+				tempSequence.push({x: currentSequence[i].x, y: currentSequence[i].y});
+			}
+			send_action("sequence", {sequence: tempSequence});
+		}
       mode = "eoting";
       currentAction = 0;
       eotSequence = currentSequence;
@@ -11561,8 +11607,14 @@ var deleting = function() {
           target.isRepackaging = false;
           target = 0;
           locked = false;
+			if (isMultiplayer) {
+				send_action("changeRepackaging", {x: target.x, y: target.y, isRepackaging: false});
+			}
         } else {
           target.repackage();
+			if (isMultiplayer) {
+				send_action("changeRepackaging", {x: target.x, y: target.y, isRepackaging: true});
+			}
         }
         target = 0;
         locked = false;
@@ -11593,8 +11645,14 @@ var deleting = function() {
             target.isRepackaging = false;
             target = 0;
             locked = false;
+			  if (isMultiplayer) {
+				send_action("changeRepackaging", {x: target.x, y: target.y, isRepackaging: false});
+			}
           } else {
             target.repackage();
+			  if (isMultiplayer) {
+				send_action("changeRepackaging", {x: target.x, y: target.y, isRepackaging: true});
+			}
           }
           target = 0;
           locked = false;
@@ -11629,6 +11687,9 @@ var deleting = function() {
         }
         md = false;
         target.demolish();
+		if (isMultiplayer) {
+			send_action("demolish", {x: target.x, y: target.y});
+		}
         target = 0;
         locked = false;
       }
@@ -12111,6 +12172,12 @@ var get_actions = async function(gid,timestamp){
 };
 
 var handleAction = function(action) {
+	if (mode == "eoting") {
+		for(var i = currentAction; i < eotSequence.length; i++) {
+			eotSequence[i].eot();
+		}
+		mode = "none";
+	}
 	if (action.uid != username) {
 		if (action.type === "end turn") {
 			endTurn();
@@ -12162,6 +12229,60 @@ var handleAction = function(action) {
 				if (p.platform.grid[p.x - 1][p.y - 1].flashValues != undefined) {
             		p.platform.grid[p.x - 1][p.y - 1].flashValues();
           		}
+			}
+		} else if (action.type === "demolish") {
+			var d = action.data;
+			var p = getCoordsOnPlatform(d.x, d.y);
+			if (p) {
+				p.platform.grid[p.x - 1][p.y - 1] = 0;
+			}
+		} else if (action.type === "changeRepackaging") {
+			var d = action.data;
+			var p = getCoordsOnPlatform(d.x, d.y);
+			if (p) {
+				p.platform.grid[p.x - 1][p.y - 1].isRepackaging = d.isRepackaging;
+			}
+		} else if (action.type === "sequence") {
+			var d = action.data;
+			
+			var tempSequence = [];
+			for(var i = 0; i < d.sequence.length; i++) {
+				console.log(d.sequence);
+				var t = accessPoint(d.sequence[i].x, d.sequence[i].y);
+				console.log(t);
+				tempSequence.push(t);
+			}
+			
+			mode = "eoting";
+      		currentAction = 0;
+      		eotSequence = tempSequence;
+      		currentSequence = [];
+		} else if (action.type === "changeMode") {
+			var d = action.data;
+			var p = getCoordsOnPlatform(d.x, d.y);
+			if (p) {
+				p.platform.grid[p.x - 1][p.y - 1].mode = d.newMode;
+			}
+		} else if (action.type === "changeTargeting") {
+			var d = action.data;
+			var p = getCoordsOnPlatform(d.x, d.y);
+			if (p) {
+				p.platform.grid[p.x - 1][p.y - 1].targets = d.newTargeting;
+			}
+		} else if (action.type === "activate") {
+			console.log("huck")
+			var d = action.data;
+			var p = getCoordsOnPlatform(d.x, d.y);
+			if (p) {
+				p.platform.grid[p.x - 1][p.y - 1].action();
+				p.platform.grid[p.x - 1][p.y - 1].isActivating = true;
+				p.platform.grid[p.x - 1][p.y - 1].activationTime = 0;
+			}
+		} else if (action.type === "changeRouting") {
+			var d = action.data;
+			var p = getCoordsOnPlatform(d.x, d.y);
+			if (p) {
+				p.platform.grid[p.x - 1][p.y - 1].currentRouting = d.newRouting;
 			}
 		}
 	}
@@ -12809,17 +12930,6 @@ if (whereAt == "mainMenu") {
 
 
   }
-  //drawing particles :3
-  for(var i = 0; i < particles.length; i++) {
-    particles[i].lol();
-  }
-
-
-
-
-  for(var i = 0; i < particles.length; i++) {
-    particles[i].die();
-  }
   if (activePlayer == 1) {
     var p = p1;
   } else {
@@ -12856,15 +12966,30 @@ if (whereAt == "mainMenu") {
       isPicking = false;
     }
   }
+  } else if (mode == "eoting") {
+    drawSequence();
   }
+  
+  //drawing particles :3
+  for(var i = 0; i < particles.length; i++) {
+    particles[i].lol();
+  }
+
+  for(var i = 0; i < particles.length; i++) {
+    particles[i].die();
+  }
+  
   if (chatToggle) {
   	chat();
   }
+  
 }
 	
 if (inTransition) {
 	doTransition();
 }
+
+
   
   
   
