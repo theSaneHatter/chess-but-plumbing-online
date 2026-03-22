@@ -39,7 +39,53 @@ var get_gid = async function(){
 }
 ```
 
+### get gids
+```[javascript]
+var get_gids = async function(){
+  const response = await fetch ("/get_gids")
+  const resJson = await response.json()
+  console.log(resJson)
+}
+```
 
+### set status
+```[javascript]
+var set_status = async function(gid,status){
+  const response = await fetch ("/set_gid_status",{
+      method:"POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ "gid":gid, "status":status})
+  })
+  const resJson = await response.json()
+  console.log(resJson)
+}
+```
+
+### add player
+```[javascript]
+var add_player = async function(gid,uid){
+  const response = await fetch ("/add_player",{
+      method:"POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ "gid":gid, "uid":uid})
+  })
+  const resJson = await response.json()
+  console.log(resJson)
+}
+```
+
+### remove player
+```[javascript]
+var remove_player = async function(gid,uid){
+  const response = await fetch ("/remove_player",{
+      method:"POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ "gid":gid, "uid":uid})
+  })
+  const resJson = await response.json()
+  console.log(resJson)
+}
+```
 ![image](docs.webp)
 
 

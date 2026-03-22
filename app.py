@@ -16,6 +16,9 @@ messages = {"gid0":[{"timestamp":123,"uid":"user1","content":"message1"},
 actions = {'gid0': [{'timestamp': 123, 'uid': 'user1', 'type':"","data":{"x":0,'y':0} # data only sometimes exists
 					}]}
 
+gids = {"gid0": {"status":"open/closed", "players":["uid1", "uid2"]} }
+
+
 
 
 app = Flask(__name__,
@@ -39,6 +42,7 @@ def get_gid():
     global messages
     gid = lib.gen_gid(messages)
     messages[gid] = [{"timestamp":time.time(),"uid":"SERVER","content":f"gid >{gid}< initialized"}]
+    gids[gid]:{"status":"open/closed", "players":[]}
     print(f"@get_gid():user got gid:>{gid}<")
     ret = {"gid":gid}
     ret = jsonify(ret)
@@ -162,9 +166,70 @@ def send_actions():
     ret = jsonify(ret)
     return ret
 
+@app.route('/get_gids')
+def get_gids():
+    global gids
+    return jsonify(gids)
+
+@app.route('/set_gid_status',methods=['POST'])
+def set_gid_status():
+    global gids
+    data = request.get_json()
+    gid = data.get('gid')
+    status = data.get('status')
+    if not gid:
+        print(f"@set_gid_status():user failed to refrance gid:>{gid}<")
+        return {"error":"set_gid_status:did not receve gid","success":"false"},404
+    if not status:
+        print(f"@set_gid_status():user failed to send status:>{status}<")
+        return {"error":"set_gid_status:did not receve status","success":"false"},404
+    if not gids.get(gid):
+        print(f"@set_gid_status():user refranced non existant gid:>{gid}<")
+        return {"error":"set_gid_status:did not receve valid gid","success":"false"},404
+    gids[gid]['status'] = status
+    print(f'@set_gid_status():user set gid: {gid} status to {status}')
+    # print(f"@debug:gids:>{gids}<")
+    return {"success":"true"}
+
+@app.route('/add_player',methods=['POST'])
+def add_player():
+    global gids
+    data = request.get_json()
+    gid = data.get('gid')
+    uid = data.get('uid')
+    if not gid or not uid:
+        print(f"@add_player():user failed to provide gid:>{gid}< or uid:>{uid}<")
+        return {"error":"add_player:failed to provide gid or uid", "success":"false"},404
+    if not gids.get(gid):
+        print(f"@add_player():user failed to refrance valid gid")
+        return {"error":"add_player:failed to provide valid gid", "success":"false"},404
+    gids[gid]['players'].append(uid)
+    print(f'@add_player():player >{uid}< has been added to gid>{gid}<')
+    # print(f"@debug:@add_player():gids:>{gids}<")
+    return {"success":"true"}
 
 
 
+@app.route('/remove_player',methods=['POST'])
+def remove_player():
+    global gids
+    data = request.get_json()
+    gid = data.get('gid')
+    uid = data.get('uid')
+    if not gid or not uid:
+        print(f"@remove_player():user failed to provide gid:>{gid}< or uid:>{uid}<")
+        return {"error":"remove_player:failed to provide gid or uid", "success":"false"},404
+    if not gids.get(gid):
+        print(f"@remove_player():user failed to refrance valid gid")
+        return {"error":"remove_player:failed to provide valid gid", "success":"false"},404
+    if uid not in gids[gid]['players']:
+        print(f"@remove_player():user failed to refrance valid uid")
+        return {"error":"remove_player:failed to provide valid uid", "success":"false"},404
+    
+    gids[gid]['players'].remove(uid)
+    print(f'@remove_player():player >{uid}< has been removed from gid>{gid}<')
+    # print(f"@debug:@remove_player():gids:>{gids}<")
+    return {"success":"true"}
 
 
 if __name__ == '__main__':
