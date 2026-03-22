@@ -13,9 +13,10 @@ messages = {"gid0":[{"timestamp":123,"uid":"user1","content":"message1"},
                     {"timestamp":67,"uid":"user2","content":"message2"}]}
 
 
-actions = {'gid0': [{'timestamp': 123, 'uid': 'user1', 'type':"",
-                    "data":{"x":0,'y':0} # data only sometimes exists
+actions = {'gid0': [{'timestamp': 123, 'uid': 'user1', 'type':"","data":{"x":0,'y':0} # data only sometimes exists
 					}]}
+
+
 
 app = Flask(__name__,
             template_folder="frontend/templates/",
