@@ -11773,6 +11773,8 @@ var playerStats = function() {
 
 var whereAt = "mainMenu";
 var menuCycle = 0;
+var clickedMultiplayer = false;
+
 var mainMenu = function() {
 	ctx.fillStyle = "rgb(10, 35, 80)";
 	ctx.fillRect(0, 0, 500 * sf, 500 * sf);
@@ -11793,18 +11795,18 @@ var mainMenu = function() {
 	ctx.fillText("Chess But Plumbing", 250 * sf, 50 * sf);
 	
 	ctx.fillStyle = "rgb(150, 10, 40)";
-	ctx.fillRect(130 * sf, 160 * sf, 240 * sf, 40 * sf);
-	ctx.fillRect(130 * sf, 240 * sf, 240 * sf, 40 * sf);
+	ctx.fillRect(130 * sf, 90 * sf, 240 * sf, 40 * sf);
+	ctx.fillRect(130 * sf, 170 * sf, 240 * sf, 40 * sf);
 	
 	ctx.fillStyle = "rgb(150, 130, 210)";
 	ctx.font = (20 * sf) + "px Courier New";
 	ctx.textAlign = "center";
-	ctx.fillText("Play Singleplayer", 250 * sf, 185 * sf);
-	ctx.fillText("Play Multiplayer", 250 * sf, 265 * sf);
+	ctx.fillText("Play Singleplayer", 250 * sf, 115 * sf);
+	ctx.fillText("Play Multiplayer", 250 * sf, 195 * sf);
 	
 	ctx.strokeStyle = "rgb(200, 150, 30)";
 	ctx.lineWidth = 1 * sf;
-	if (mouseInside(130 * sf, 160 * sf, 240 * sf, 40 * sf)) {
+	if (mouseInside(130 * sf, 90 * sf, 240 * sf, 40 * sf)) {
 		ctx.lineWidth = 3 * sf;
 		if (md) {
 			md = false;
@@ -11813,19 +11815,64 @@ var mainMenu = function() {
 			initialize();
 		}
 	}
-	ctx.strokeRect(130 * sf, 160 * sf, 240 * sf, 40 * sf);
+	ctx.strokeRect(130 * sf, 90 * sf, 240 * sf, 40 * sf);
 	
 	ctx.lineWidth = 1 * sf;
-	if (mouseInside(130 * sf, 240 * sf, 240 * sf, 40 * sf)) {
+	if (mouseInside(130 * sf, 170 * sf, 240 * sf, 40 * sf)) {
 		ctx.lineWidth = 3 * sf;
 		if (md) {
 			md = false;
-			isMultiplayer = true;
-			queueTransition(120, "playing");
-			initialize();
+			if (clickedMultiplayer) {
+				clickedMultiplayer = false;
+			} else {
+				clickedMultiplayer = true;
+			}
 		}
 	}
-	ctx.strokeRect(130 * sf, 240 * sf, 240 * sf, 40 * sf);
+	ctx.strokeRect(130 * sf, 170 * sf, 240 * sf, 40 * sf);
+	
+	if (clickedMultiplayer) {
+		ctx.fillStyle = "rgb(150, 10, 40)";
+		ctx.fillRect(130 * sf, 216 * sf, 240 * sf, 120 * sf);
+		
+		ctx.fillStyle = "rgb(150, 130, 210)";
+		ctx.font = (20 * sf) + "px Courier New";
+		ctx.textAlign = "center";
+		ctx.fillText("Enter Random Queue", 250 * sf, 242 * sf);
+		ctx.fillText("Make Private", 250 * sf, 282 * sf);
+		ctx.fillText("Join Private", 250 * sf, 322 * sf);
+		
+		ctx.strokeStyle = "rgb(200, 150, 30)";
+		ctx.lineWidth = 1 * sf;
+		if (mouseInside(130 * sf, 216 * sf, 240 * sf, 40 * sf)) {
+			ctx.lineWidth = 3 * sf;
+			if (md) {
+				md = false;
+				//random queue
+			}
+		}
+		ctx.strokeRect(130 * sf, 216 * sf, 240 * sf, 40 * sf);
+		
+		ctx.lineWidth = 1 * sf;
+		if (mouseInside(130 * sf, 256 * sf, 240 * sf, 40 * sf)) {
+			ctx.lineWidth = 3 * sf;
+			if (md) {
+				md = false;
+				//make private
+			}
+		}
+		ctx.strokeRect(130 * sf, 256 * sf, 240 * sf, 40 * sf);
+		
+		ctx.lineWidth = 1 * sf;
+		if (mouseInside(130 * sf, 296 * sf, 240 * sf, 40 * sf)) {
+			ctx.lineWidth = 3 * sf;
+			if (md) {
+				md = false;
+				//join private
+			}
+		}
+		ctx.strokeRect(130 * sf, 296 * sf, 240 * sf, 40 * sf);
+	}
 	
 	ctx.fillStyle = "rgb(200, 200, 200)";
 	ctx.font = (25 * sf) + "px Courier New";
@@ -11854,7 +11901,7 @@ var mainMenu = function() {
 	
 	ctx.textAlign = "left";
 	
-	menuCycle += 1.5 + Math.sin(menuCycle / 180) * 0.5;
+	menuCycle += (1.5 + Math.sin(menuCycle / 180) * 0.5) * 0.6;
 };
 
 var inTransition = false;
