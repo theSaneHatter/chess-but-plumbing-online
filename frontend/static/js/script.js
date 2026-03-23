@@ -12419,9 +12419,9 @@ var queueMatch = async function(isPrivate, isCreating, gid) {
    		 	}
 		}
 	} else if (!isCreating) {
+		var data = await get_gids();
 		for (var key in data) {
     		if (data.hasOwnProperty(key)) {
-				console.log("status: " + data[key].status + ", key: " + key);
     		    if (data[key].status == "private" && key == gid) {
 					connectToMatch(key);
 					isDecider = false;
