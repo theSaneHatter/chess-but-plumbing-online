@@ -215,7 +215,6 @@ def add_player():
     return {"success":"true"}
 
 
-
 @app.route('/remove_player',methods=['POST'])
 def remove_player():
     global gids
