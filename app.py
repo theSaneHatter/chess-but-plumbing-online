@@ -43,6 +43,7 @@ def get_gid():
     gid = lib.gen_gid(messages)
     messages[gid] = [{"timestamp":time.time(),"uid":"SERVER","content":f"gid >{gid}< initialized"}]
     gids[gid]= {"status":"open/closed", "players":[]}
+    actions[gid] = [{'timestamp': 1, 'uid': 'user1', 'type':"","data":{"x":0,'y':0}}]
     print(f"@get_gid():user got gid:>{gid}<")
     ret = {"gid":gid}
     ret = jsonify(ret)
