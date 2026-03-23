@@ -23,7 +23,9 @@ var username = "swaggot";
 
 var isMultiplayer = false;
 
-var userPlayer = 1;
+var isDecider = false;
+
+var userPlayer = 2;
 
 var devMode = false;
 
@@ -6302,6 +6304,9 @@ piece.prototype.die = function() {
     // console.log(r.platform.grid[r.x][r.y])
     r.platform.grid[r.x - 1][r.y - 1] = 0;
   }
+  if (this.type == "p1 base info" || this.type == "p1 base storage" || this.type == "p1 base expansion") {
+  	
+  }
 };
 
 var under = function(x, y, type, player, level) {
@@ -11848,7 +11853,7 @@ var mainMenu = function() {
 			ctx.lineWidth = 3 * sf;
 			if (md) {
 				md = false;
-				//random queue
+				queueMatch();
 			}
 		}
 		ctx.strokeRect(130 * sf, 216 * sf, 240 * sf, 40 * sf);
@@ -11858,7 +11863,7 @@ var mainMenu = function() {
 			ctx.lineWidth = 3 * sf;
 			if (md) {
 				md = false;
-				//make private
+				queueMatch(true, true);
 			}
 		}
 		ctx.strokeRect(130 * sf, 256 * sf, 240 * sf, 40 * sf);
@@ -11868,7 +11873,10 @@ var mainMenu = function() {
 			ctx.lineWidth = 3 * sf;
 			if (md) {
 				md = false;
-				//join private
+				var p = prompt("Enter game id");
+				if (p != null) {
+					queueMatch(true, false, p);
+				}
 			}
 		}
 		ctx.strokeRect(130 * sf, 296 * sf, 240 * sf, 40 * sf);
@@ -11902,6 +11910,14 @@ var mainMenu = function() {
 	ctx.textAlign = "left";
 	
 	menuCycle += (1.5 + Math.sin(menuCycle / 180) * 0.5) * 0.6;
+	
+	if (matchStatus == "connected") {
+		isMultiplayer = true;
+		queueTransition(120, "playing");
+		initialize();
+		matchStatus = "transitioning";
+	}
+	
 };
 
 var inTransition = false;
@@ -12150,20 +12166,11 @@ var splitTime = 0;
 var gameId = "not found";
 var lastMessageTimestamp = 1;
 
-var startGame = async function() {
-	const response = await fetch ("/get_gid",{})
-  	//gameId = await response.json();
-	gameId = {gid:"gid0"};
-	console.log(gameId);
-}
-startGame();
-
 var send_message = async function(gid,uid,content) {
-	console.log("gid: " + gameId.gid + ", content: " + content + ", uid: " + uid);
 	const response = await fetch("/send_message", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ "gid":gameId.gid,"content":content, "uid":uid})
+        body: JSON.stringify({ "gid":gameId,"content":content, "uid":uid})
         });
 const resJs = await response.json()
 console.log(resJs)
@@ -12173,7 +12180,7 @@ var get_messages = async function(gid,timestamp){
   const response = await fetch ("/get_messages",{
       method:"POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ "gid":gameId.gid, "timestamp":timestamp})
+      body: JSON.stringify({ "gid":gameId, "timestamp":timestamp})
   })
   const resJson = await response.json()
   console.log(resJson)
@@ -12188,11 +12195,10 @@ var get_messages = async function(gid,timestamp){
 };
 
 var send_action = async function(type, data) {
-	console.log("gid: " + gameId.gid + "type: " + type + "data: " + data);
 	const response = await fetch("/send_actions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ "gid":gameId.gid, "uid": username, "type":type, "data":data})
+        body: JSON.stringify({ "gid":gameId, "uid": username, "type":type, "data":data})
         });
 const resJs = await response.json()
 console.log(resJs)
@@ -12200,11 +12206,11 @@ console.log(resJs)
 
 var lastActionTimestamp = 1;
 
-var get_actions = async function(gid,timestamp){
+var get_actions = async function(gid,timestamp) {
   const response = await fetch ("/get_actions",{
       method:"POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ "gid":gameId.gid, "timestamp":timestamp})
+      body: JSON.stringify({ "gid":gameId, "timestamp":timestamp})
   })
   const resJson = await response.json()
   console.log(resJson)
@@ -12213,10 +12219,58 @@ var get_actions = async function(gid,timestamp){
 		if (resJson[i].timestamp >= lastActionTimestamp) {
 			lastActionTimestamp = resJson[i].timestamp;
 			handleAction(resJson[i]);
+			console.log(resJson[i]);
 		}
 	}
 
 };
+
+var get_gid = async function(){
+  const response = await fetch ("/get_gid")
+  const resJson = await response.json()
+  console.log(resJson)
+  return resJson;
+
+}
+  
+var get_gids = async function(){
+  const response = await fetch ("/get_gids")
+  const resJson = await response.json()
+  console.log(resJson)
+  return(resJson);
+}
+
+var set_status = async function(gid,status){
+  const response = await fetch ("/set_gid_status",{
+      method:"POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ "gid":gid, "status":status})
+  })
+  const resJson = await response.json()
+  console.log(resJson)
+}
+
+var add_player = async function(gid,uid){
+  const response = await fetch ("/add_player",{
+      method:"POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ "gid":gid, "uid":uid})
+  })
+  const resJson = await response.json()
+  console.log(resJson)
+}
+
+//remove player
+var remove_player = async function(gid,uid){
+  const response = await fetch ("/remove_player",{
+      method:"POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ "gid":gid, "uid":uid})
+  })
+  const resJson = await response.json()
+  console.log(resJson)
+}
+
 
 var handleAction = function(action) {
 	if (mode == "eoting") {
@@ -12331,16 +12385,106 @@ var handleAction = function(action) {
 			if (p) {
 				p.platform.grid[p.x - 1][p.y - 1].currentRouting = d.newRouting;
 			}
+		} else if (action.type === "setPlayer") {
+			userPlayer = action.data;
+			if (userPlayer == 1) {
+				initialize();
+			}
 		}
 	}
+}
+
+var matchStatus = "not connected";
+
+var queueMatch = async function(isPrivate, isCreating, gid) {
+	if (!isPrivate) {
+		var data = await get_gids();
+		console.log(data);
+		for (var key in data) {
+    		if (data.hasOwnProperty(key)) {
+    		    if (data[key].status == "open" && data[key].players.length == 1) {
+					connectToMatch(key);
+					isDecider = false;
+					return true;
+				}
+    		}
+		}
+		for (var key in data) {
+    		if (data.hasOwnProperty(key)) {
+    		    if (data[key].status == "open" && data[key].players.length == 0) {
+					connectToMatch(key);
+					isDecider = true;
+					return true;
+				}
+   		 	}
+		}
+	} else if (!isCreating) {
+		for (var key in data) {
+    		if (data.hasOwnProperty(key)) {
+				console.log("status: " + data[key].status + ", key: " + key);
+    		    if (data[key].status == "private" && key == gid) {
+					connectToMatch(key);
+					isDecider = false;
+					return true;
+				}
+   		 	}
+		}
+		return false;
+	}
+	//making new gameid
+	
+	
+	var newGid = await get_gid();
+	newGid = await newGid;
+	if (isPrivate) {
+		alert("Your game id is: " + newGid.gid);
+		set_status(newGid.gid, "private");
+	} else {
+		set_status(newGid.gid, "open");
+	}
+	connectToMatch(newGid.gid);
+	isDecider = true;
+	
+};
+
+var connectToMatch = function(gid) {
+	add_player(gid, username);
+	
+	gameId = gid;
+	
+	matchStatus = "connecting";
 }
 
 setInterval(async function() {
 	//runs if connected to the game
 	if (gameId != "not found" && whereAt == "playing") {
-		get_messages(gameId.gid, lastMessageTimestamp);
+		get_messages(gameId, lastMessageTimestamp);
 		//send_action("end turn", {content: "test"});
-		get_actions(gameId.gid, lastActionTimestamp);
+		get_actions(gameId, lastActionTimestamp);
+	}
+	//connection bs
+	
+	if (matchStatus == "connecting") {
+		var matches = await get_gids();
+		console.log(matches[gameId]);
+		if (matches[gameId].players.length == 2) {
+			matchStatus = "connected";
+			if (isDecider) {
+				var p = prompt("what player do you want to be?");
+				if (p != null) {
+					if (p == 2) {
+						userPlayer = 2;
+						send_action("setPlayer", 1);
+					} else {
+						userPlayer = 1;
+						send_action("setPlayer", 2);
+					}
+				} else {
+					userPlayer = 1;
+					send_action("setPlayer", 2);
+				}
+			}
+		}
 	}
 }, 500);
 
@@ -12348,14 +12492,10 @@ var loop = function() {
   screenWidth = window.innerWidth
 	screenHeight = window.innerHeight
 	
-	var size = 0
+	margin = screenHeight / 18
 	
+	var size = screenHeight - margin * 2;
 	
-	if (screenWidth > screenHeight) {
-		margin = screenHeight / 18
-		
-		size = screenHeight - margin * 2
-	}
 	if (screenWidth < screenHeight) {
 		margin = screenWidth / 18
 		
