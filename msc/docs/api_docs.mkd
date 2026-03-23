@@ -31,7 +31,7 @@ var get_messages = async function(gid,timestamp){
 > <p> you need a gid to chat. you can use gid0 for testing. </p>
 ```[javascript]
 var get_gid = async function(){
-  const response = await fetch ("/get_gid",{
+  const response = await fetch ("/get_gid"
   )
   const resJson = await response.json()
   console.log(resJson)
