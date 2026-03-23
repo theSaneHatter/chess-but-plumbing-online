@@ -203,6 +203,12 @@ def add_player():
     if not gids.get(gid):
         print(f"@add_player():user failed to refrance valid gid")
         return {"error":"add_player:failed to provide valid gid", "success":"false"},404
+    
+    players = gids[gid]['players']
+    if uid in players:
+        print(f"@add_player():user sent duplacate players")
+        return {'error':'u sent duplacate players :(',"success":"false"},404
+    
     gids[gid]['players'].append(uid)
     print(f'@add_player():player >{uid}< has been added to gid>{gid}<')
     # print(f"@debug:@add_player():gids:>{gids}<")
@@ -216,6 +222,7 @@ def remove_player():
     data = request.get_json()
     gid = data.get('gid')
     uid = data.get('uid')
+    
     if not gid or not uid:
         print(f"@remove_player():user failed to provide gid:>{gid}< or uid:>{uid}<")
         return {"error":"remove_player:failed to provide gid or uid", "success":"false"},404
@@ -226,8 +233,31 @@ def remove_player():
         print(f"@remove_player():user failed to refrance valid uid")
         return {"error":"remove_player:failed to provide valid uid", "success":"false"},404
     
+
     gids[gid]['players'].remove(uid)
     print(f'@remove_player():player >{uid}< has been removed from gid>{gid}<')
+    # print(f"@debug:@remove_player():gids:>{gids}<")
+    return {"success":"true"}
+
+
+@app.route('/set_players',methods=['POST'])
+def set_players():
+    global gids
+    data = request.get_json()
+    gid = data.get('gid')
+    players = data.get('players')
+    if not gid or not players:
+        print(f"@set_players():user failed to provide gid:>{gid}< or players:>{players}<")
+        return {"error":"set_players:failed to provide gid or players", "success":"false"},404
+    if not gids.get(gid):
+        print(f"@set_players():user failed to refrance valid gid")
+        return {"error":"set_players:failed to provide valid gid", "success":"false"},404
+    if len(players) != len(set(players)):
+        print("@set_players():user sent duplacate players")
+        return {'error':'u sent duplacate players :(',"success":"false"},404
+    
+    gids[gid]['players'] = players
+    print(f'@remove_player():players in gid:>{gid}< has been set to players>{players}<')
     # print(f"@debug:@remove_player():gids:>{gids}<")
     return {"success":"true"}
 

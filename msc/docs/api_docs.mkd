@@ -86,6 +86,21 @@ var remove_player = async function(gid,uid){
   console.log(resJson)
 }
 ```
+
+### set players
+```[javascript]
+var set_players = async function(gid,players){
+  const response = await fetch ("/set_players",{
+      method:"POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ "gid":gid, "players":players})
+  })
+  const resJson = await response.json()
+  console.log(resJson)
+}
+```
+
+
 ![image](docs.webp)
 
 
