@@ -11779,6 +11779,7 @@ var playerStats = function() {
 var whereAt = "mainMenu";
 var menuCycle = 0;
 var clickedMultiplayer = false;
+var menuConnectingCycle = 0;
 
 var mainMenu = function() {
 	ctx.fillStyle = "rgb(10, 35, 80)";
@@ -11836,7 +11837,7 @@ var mainMenu = function() {
 	}
 	ctx.strokeRect(130 * sf, 170 * sf, 240 * sf, 40 * sf);
 	
-	if (clickedMultiplayer) {
+	if (clickedMultiplayer && matchStatus != "connecting") {
 		ctx.fillStyle = "rgb(150, 10, 40)";
 		ctx.fillRect(130 * sf, 216 * sf, 240 * sf, 120 * sf);
 		
@@ -11853,6 +11854,7 @@ var mainMenu = function() {
 			ctx.lineWidth = 3 * sf;
 			if (md) {
 				md = false;
+				clickedMultiplayer = false;
 				queueMatch();
 			}
 		}
@@ -11863,6 +11865,7 @@ var mainMenu = function() {
 			ctx.lineWidth = 3 * sf;
 			if (md) {
 				md = false;
+				clickedMultiplayer = false;
 				queueMatch(true, true);
 			}
 		}
@@ -11873,6 +11876,7 @@ var mainMenu = function() {
 			ctx.lineWidth = 3 * sf;
 			if (md) {
 				md = false;
+				clickedMultiplayer = false;
 				var p = prompt("Enter game id");
 				if (p != null) {
 					queueMatch(true, false, p);
@@ -11906,6 +11910,43 @@ var mainMenu = function() {
 		}
 	}
 	ctx.strokeRect(10 * sf, 400 * sf, 180 * sf, 30 * sf);
+	
+	if (matchStatus == "connecting") {
+		ctx.fillStyle = "rgb(150, 130, 210)";
+		ctx.textAlign = "center";
+		ctx.font = (25 * sf) + "px Courier New";
+		ctx.fillText("Connecting...", 250 * sf, 270 * sf);
+		var a = menuConnectingCycle * Math.PI * 0.03;
+		for(var i = 0; i < 6; i++) {
+			ctx.fillStyle = "rgba(" + (20 + i * 10) + ", " + (20 + i * 20) + ", " + (80 + i * 4) + ", " + (0.5 + Math.sin(menuConnectingCycle * 0.03) * 0.25) + ")";
+			ctx.beginPath();
+			ctx.arc((250 + Math.cos(a) * (25 + Math.sin(menuConnectingCycle * 0.03) * 15)) * sf, (235 + Math.sin(a) * 5) * sf, 5 * sf, 0, Math.PI * 2, false);
+			ctx.fill();
+			a += Math.PI * (1 / 3);
+		}
+		menuConnectingCycle ++;
+		
+		ctx.fillStyle = "rgb(230, 30, 20)";
+		ctx.fillRect(210 * sf, 290 * sf, 80 * sf, 30 * sf);
+		ctx.fillStyle = "rgb(25, 225, 235)";
+		ctx.font = (18 * sf) + "px Courier New";
+		ctx.fillText("Cancel", 250 * sf, 309 * sf);
+		
+		ctx.strokeStyle = "rgb(80, 0, 0)";
+		ctx.lineWidth = 1 * sf;
+		if (mouseInside(210 * sf, 290 * sf, 80 * sf, 30 * sf)) {
+			ctx.lineWidth = 3 * sf;
+			if (md) {
+				md = false;
+				matchStatus = "not connected";
+				set_status(gameId, "open");
+				remove_player(gameId, username);
+			}
+		}
+		ctx.strokeRect(210 * sf, 290 * sf, 80 * sf, 30 * sf);
+		
+		
+	}
 	
 	ctx.textAlign = "left";
 	
