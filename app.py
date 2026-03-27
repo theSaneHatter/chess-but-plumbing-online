@@ -2,7 +2,6 @@ print(f'{__name__} running!')
 from flask import Flask, render_template, jsonify, request, abort
 import time, random
 from datetime import datetime
-from flask_socketio import SocketIO, emit
 import requests
 import os
 import sys
@@ -27,7 +26,6 @@ app = Flask(__name__,
             static_url_path="/frontend"
             )
 
-socketio = SocketIO(app)
 
 @app.route('/')
 def main():
@@ -266,7 +264,6 @@ if __name__ == '__main__':
     # lib.backup_logs()
     # config = lib.load_json()
     # port = config['port'] # to change port, edit config.json
-    # socketio.run(app, host='0.0.0.0',port=port,debug=True, log_output=True)
     try:
         Flask.run(app, host='0.0.0.0',port=5000,debug=True, log_output=True)
     except:
