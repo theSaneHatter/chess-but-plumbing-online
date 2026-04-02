@@ -19,7 +19,7 @@ var ctx = document.getElementById("canvas").getContext("2d")
 
 //relic
 //var grid = []
-var username = "swaggot";
+var username = Date.now();
 
 var isMultiplayer = false;
 
@@ -88,10 +88,6 @@ var p1 = {
   },
   shopPool: ["pipe", "chest", "generator", "harvester", "chipper"],
   rotationsLeft: 2
-}
-if (devMode) {
-  p1.shopPool = ["pipe", "chest", "generator", "harvester", "chipper", "drill s", "smelter", "jumper", "appraiser", "mosquito", "alpha ray", "piercer", "drill m", "artillery", "cannon", "devastator", "firing array bp", "passive healer", "alloy healer", "woodcutter", "polluter"];
-  p1.scrap = 9999;
 }
 var p2 = {
   items: [{item: "pipe", amount: 3}, {item: "generator", amount: 1}],
@@ -6295,6 +6291,14 @@ piece.prototype.takeDamage = function(dmg) {
 
 
 piece.prototype.die = function() {
+  if (this.type == "p1 base info" || this.type == "p1 base storage" || this.type == "p1 base expansion") {
+  	hasEndedGame = true;
+	winningPlayer = 2;
+  }
+  if (this.type == "p2 base info" || this.type == "p2 base storage" || this.type == "p2 base expansion") {
+  	hasEndedGame = true;
+	winningPlayer = 1;
+  }
   if (this.isComposite) {
     this.compositeDeath();
   } else {
@@ -6304,10 +6308,19 @@ piece.prototype.die = function() {
     // console.log(r.platform.grid[r.x][r.y])
     r.platform.grid[r.x - 1][r.y - 1] = 0;
   }
-  if (this.type == "p1 base info" || this.type == "p1 base storage" || this.type == "p1 base expansion") {
-  	
-  }
 };
+
+var hasEndedGame = false;
+var winningPlayer = 1;
+
+var endGame = function(player) {
+	alert("player " + player + " wins!");
+	set_status(gameId, "open");
+	remove_player(gameId, username);
+	whereAt = "mainMenu";
+	isMultiplayer = false;
+	matchStatus = "not connected";
+}
 
 var under = function(x, y, type, player, level) {
   this.x = x;
@@ -8293,6 +8306,13 @@ sf);
 
 
 var initialize = function() {
+	if (devMode) {
+  		p1.shopPool = ["pipe", "chest", "generator", "harvester", "chipper", "drill s", "smelter", "jumper", "appraiser", "mosquito", "alpha ray", "piercer", "drill m", "artillery", "cannon", "devastator", "firing array bp", "passive healer", "alloy healer", "woodcutter", "polluter"];
+  		p1.scrap = 9999;
+		
+		p2.shopPool = ["pipe", "chest", "generator", "harvester", "chipper", "drill s", "smelter", "jumper", "appraiser", "mosquito", "alpha ray", "piercer", "drill m", "artillery", "cannon", "devastator", "firing array bp", "passive healer", "alloy healer", "woodcutter", "polluter"];
+  		p2.scrap = 9999;
+	}
   var base = new platform(8, 3, 8, 8, "main")
   var grid = base.grid
   platforms.push(base);
@@ -11780,8 +11800,22 @@ var whereAt = "mainMenu";
 var menuCycle = 0;
 var clickedMultiplayer = false;
 var menuConnectingCycle = 0;
+var clickedsp = false;
+//0-100
+var spcycle = 0;
 
 var mainMenu = function() {
+	if (spcycle < 40) {
+		var soffset = Math.sin(spcycle / 40 * Math.PI / 2) * -60;
+	} else {
+		var soffset = -60;
+	}
+	if (clickedsp && spcycle < 100) {
+		spcycle ++;
+	}
+	if (!clickedsp && spcycle > 0) {
+		spcycle --;
+	}
 	ctx.fillStyle = "rgb(10, 35, 80)";
 	ctx.fillRect(0, 0, 500 * sf, 500 * sf);
 	
@@ -11801,27 +11835,34 @@ var mainMenu = function() {
 	ctx.fillText("Chess But Plumbing", 250 * sf, 50 * sf);
 	
 	ctx.fillStyle = "rgb(150, 10, 40)";
-	ctx.fillRect(130 * sf, 90 * sf, 240 * sf, 40 * sf);
+	ctx.fillRect((130 + soffset) * sf, 90 * sf, 240 * sf, 40 * sf);
 	ctx.fillRect(130 * sf, 170 * sf, 240 * sf, 40 * sf);
 	
 	ctx.fillStyle = "rgb(150, 130, 210)";
 	ctx.font = (20 * sf) + "px Courier New";
 	ctx.textAlign = "center";
-	ctx.fillText("Play Singleplayer", 250 * sf, 115 * sf);
+	ctx.fillText("Play Singleplayer", (250 + soffset) * sf, 115 * sf);
 	ctx.fillText("Play Multiplayer", 250 * sf, 195 * sf);
 	
 	ctx.strokeStyle = "rgb(200, 150, 30)";
 	ctx.lineWidth = 1 * sf;
-	if (mouseInside(130 * sf, 90 * sf, 240 * sf, 40 * sf)) {
+	if (mouseInside((130 + soffset) * sf, 90 * sf, 240 * sf, 40 * sf)) {
 		ctx.lineWidth = 3 * sf;
 		if (md) {
 			md = false;
-			isMultiplayer = false;
-			queueTransition(120, "playing");
-			initialize();
+			if (clickedsp) {
+				clickedsp = false;
+			} else {
+				clickedsp = true;
+			}
 		}
 	}
-	ctx.strokeRect(130 * sf, 90 * sf, 240 * sf, 40 * sf);
+	/*
+	isMultiplayer = false;
+			queueTransition(120, "playing");
+			initialize();
+	*/
+	ctx.strokeRect((130 + soffset) * sf, 90 * sf, 240 * sf, 40 * sf);
 	
 	ctx.lineWidth = 1 * sf;
 	if (mouseInside(130 * sf, 170 * sf, 240 * sf, 40 * sf)) {
@@ -11915,7 +11956,7 @@ var mainMenu = function() {
 		ctx.fillStyle = "rgb(150, 130, 210)";
 		ctx.textAlign = "center";
 		ctx.font = (25 * sf) + "px Courier New";
-		ctx.fillText("Connecting...", 250 * sf, 270 * sf);
+		ctx.fillText("Waiting for other players...", 250 * sf, 270 * sf);
 		var a = menuConnectingCycle * Math.PI * 0.03;
 		for(var i = 0; i < 6; i++) {
 			ctx.fillStyle = "rgba(" + (20 + i * 10) + ", " + (20 + i * 20) + ", " + (80 + i * 4) + ", " + (0.5 + Math.sin(menuConnectingCycle * 0.03) * 0.25) + ")";
@@ -11956,7 +11997,168 @@ var mainMenu = function() {
 		isMultiplayer = true;
 		queueTransition(120, "playing");
 		initialize();
+		set_status(gameId, "playing");
 		matchStatus = "transitioning";
+	}
+	
+	//weird bs
+	var textalpha = ((spcycle - 92) / 8);
+	
+	if (spcycle > 40) {
+		ctx.strokeStyle = "rgb(200, 150, 30)";
+		ctx.lineWidth = 4 * sf;
+		if (spcycle < 50) {
+			var d = (spcycle - 40) * 2;
+		} else {
+			var d = 20;
+		}
+		ctx.beginPath();
+		ctx.moveTo(310 * sf, 110 * sf);
+		ctx.lineTo((310 + d) * sf, 110 * sf);
+		ctx.stroke();
+	}
+	
+	if (spcycle > 50) {
+		ctx.strokeStyle = "rgb(200, 150, 30)";
+		ctx.lineWidth = 4 * sf;
+		if (spcycle < 60) {
+			var d = (spcycle - 50) * 4;
+		} else {
+			var d = 40;
+		}
+		ctx.beginPath();
+		ctx.moveTo(330 * sf, (110 - d) * sf);
+		ctx.lineTo(330 * sf, (110 + d) * sf);
+		ctx.stroke();
+	}
+	
+	if (spcycle > 60) {
+		ctx.strokeStyle = "rgb(200, 150, 30)";
+		ctx.lineWidth = 4 * sf;
+		if (spcycle < 66) {
+			var d = (spcycle - 60) * 4;
+		} else {
+			var d = 24;
+		}
+		ctx.beginPath();
+		ctx.moveTo(330 * sf, 72 * sf);
+		ctx.lineTo((330 + d) * sf, 72 * sf);
+		ctx.stroke();
+	}
+	
+	if (spcycle > 66) {
+		if (spcycle < 80) {
+			var d = (spcycle - 66) * 6;
+		} else {
+			var d = 92;
+		}
+		ctx.fillStyle = "rgb(150, 10, 40)";
+		ctx.fillRect(354 * sf, 60 * sf, d * sf, 24 * sf);
+		
+		ctx.fillStyle = "rgba(150, 130, 210, " + (textalpha) + ")";
+		ctx.font = (14 * sf) + "px Courier New";
+		ctx.textAlign = "center";
+		ctx.fillText("Normal", 400 * sf, 76 * sf);
+		
+		ctx.strokeStyle = "rgb(200, 150, 30)";
+		ctx.lineWidth = 1 * sf;
+		if (mouseInside(354 * sf, 60 * sf, d * sf, 24 * sf)) {
+			ctx.lineWidth = 2 * sf;
+			if (md) {
+				md = false;
+				isMultiplayer = false;
+				queueTransition(120, "playing");
+				initialize();
+			}
+		}
+		ctx.strokeRect(354 * sf, 60 * sf, d * sf, 24 * sf);
+	}
+	
+	//line/rect 2
+	
+	if (spcycle > 65) {
+		ctx.strokeStyle = "rgb(200, 150, 30)";
+		ctx.lineWidth = 4 * sf;
+		if (spcycle < 78) {
+			var d = (spcycle - 65) * 4;
+		} else {
+			var d = 52;
+		}
+		ctx.beginPath();
+		ctx.moveTo(330 * sf, 110 * sf);
+		ctx.lineTo((330 + d) * sf, 110 * sf);
+		ctx.stroke();
+	}
+	
+	if (spcycle > 78) {
+		if (spcycle < 92) {
+			var d = (spcycle - 78) * 6;
+		} else {
+			var d = 92;
+		}
+		ctx.fillStyle = "rgb(150, 10, 40)";
+		ctx.fillRect(382 * sf, 98 * sf, d * sf, 24 * sf);
+		
+		ctx.fillStyle = "rgba(150, 130, 210, " + (textalpha) + ")";
+		ctx.font = (14 * sf) + "px Courier New";
+		ctx.textAlign = "center";
+		ctx.fillText("Godmode", 428 * sf, 114 * sf);
+		
+		ctx.strokeStyle = "rgb(200, 150, 30)";
+		ctx.lineWidth = 1 * sf;
+		if (mouseInside(382 * sf, 98 * sf, d * sf, 24 * sf)) {
+			ctx.lineWidth = 2 * sf;
+			if (md) {
+				md = false;
+				devMode = true;
+				isMultiplayer = false;
+				queueTransition(120, "playing");
+				initialize();
+			}
+		}
+		ctx.strokeRect(382 * sf, 98 * sf, d * sf, 24 * sf);
+	}
+	
+	//line/rect 3
+	
+	if (spcycle > 70) {
+		ctx.strokeStyle = "rgb(200, 150, 30)";
+		ctx.lineWidth = 4 * sf;
+		if (spcycle < 80) {
+			var d = (spcycle - 70) * 4;
+		} else {
+			var d = 40;
+		}
+		ctx.beginPath();
+		ctx.moveTo(330 * sf, 148 * sf);
+		ctx.lineTo((330 + d) * sf, 148 * sf);
+		ctx.stroke();
+	}
+	
+	if (spcycle > 80) {
+		if (spcycle < 94) {
+			var d = (spcycle - 80) * 6;
+		} else {
+			var d = 92;
+		}
+		ctx.fillStyle = "rgb(150, 10, 40)";
+		ctx.fillRect(370 * sf, 136 * sf, d * sf, 24 * sf);
+		
+		ctx.fillStyle = "rgba(150, 130, 210, " + (textalpha) + ")";
+		ctx.font = (14 * sf) + "px Courier New";
+		ctx.textAlign = "center";
+		ctx.fillText("Tutorial", 416 * sf, 152 * sf);
+		
+		ctx.strokeStyle = "rgb(200, 150, 30)";
+		ctx.lineWidth = 1 * sf;
+		if (mouseInside(370 * sf, 136 * sf, d * sf, 24 * sf)) {
+			ctx.lineWidth = 2 * sf;
+			if (md) {
+				md = false;
+				//tutorial
+			}
+		}
+		ctx.strokeRect(370 * sf, 136 * sf, d * sf, 24 * sf);
 	}
 	
 };
@@ -11999,6 +12201,26 @@ var queueTransition = function(time, place) {
 	transitionTime = 0;
 	transitionStartTime = time;
 	transitionTrigger = place;
+};
+
+var docsButton = function() {
+	ctx.fillStyle = "rgb(150, 150, 150)";
+	ctx.fillRect(400 * sf, 5 * sf, 95 * sf, 20 * sf);
+	ctx.fillStyle = "rgb(0, 0, 0)";
+	ctx.textAlign = "left";
+	ctx.font = (14 * sf) + "px Courier New";
+	ctx.fillText("Go To Docs", 406 * sf, 18 * sf);
+	
+	ctx.strokeStyle = "rgb(255, 255, 255)";
+	ctx.lineWidth = 1 * sf
+	if (mouseInside(400 * sf, 5 * sf, 95 * sf, 20 * sf)) {
+		ctx.lineWidth = 2 * sf;
+		if (md) {
+			md = false;
+			window.open("https://docs.google.com/document/d/1W-MHDoLZ4EBkaUjrFo1OWKEsBgGrIqcslK9uijnhms8");
+		}
+	}
+	ctx.strokeRect(400 * sf, 5 * sf, 95 * sf, 20 * sf)
 };
 
 
@@ -12376,7 +12598,7 @@ var handleAction = function(action) {
 			var d = action.data;
 			var p = getCoordsOnPlatform(d.x, d.y);
 			if (p) {
-				p.platform.grid[p.x - 1][p.y - 1] = 0;
+				p.platform.grid[p.x - 1][p.y - 1].die();
 			}
 		} else if (action.type === "changeRepackaging") {
 			var d = action.data;
@@ -12552,6 +12774,11 @@ var loop = function() {
 if (whereAt == "mainMenu") {
 	mainMenu();
 } else if (whereAt == "playing") {
+	
+	if (hasEndedGame) {
+		hasEndedGame = false;
+		endGame(winningPlayer);
+	}
   if (backgroundType == "balls :3") {
     ctx.fillStyle = "rgb(5, 10, 20)";
     ctx.fillRect(0, 0, 500 * sf, 400 * sf)
@@ -13212,6 +13439,7 @@ if (whereAt == "mainMenu") {
   }
   
 }
+docsButton();
 	
 if (inTransition) {
 	doTransition();
