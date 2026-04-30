@@ -34,6 +34,8 @@ var underToggle = false;
 var chatToggle = false;
 
 
+var listOfPieces = ["pipe", "chest", "generator", "harvester", "chipper", "drill s", "smelter", "jumper", "appraiser", "mosquito", "alpha ray", "piercer", "drill m", "artillery", "cannon", "devastator", "firing array bp", "passive healer", "alloy healer", "woodcutter", "polluter"];
+
 var p1 = {
   items: [{item: "pipe", amount: 3}, {item: "generator", amount: 1}],
   t1pool: {eco: ["drill s", "smelter", "appraiser", "woodcutter"], weapon: ["mosquito", "alpha ray", "piercer"]},
@@ -168,8 +170,8 @@ var activePlayer = 1;
 
 
 addEventListener("mousemove", function(e) {
-	mx = e.offsetX
-	my = e.offsetY
+	mx = e.offsetX;
+	my = e.offsetY;
 })
 
 
@@ -204,6 +206,18 @@ var rotActivated = false;
 var newKey = false;
 var sendMessage = false;
 var shift = false;
+var plant = {x: 0, y: 0};
+var planted = false;
+
+async function setClipboard(text) {
+  const type = "text/plain";
+  const clipboardItemData = {
+    [type]: text,
+  };
+  const clipboardItem = new ClipboardItem(clipboardItemData);
+  await navigator.clipboard.write([clipboardItem]);
+}
+
 addEventListener("keydown", function(e) {
 	if (chatToggle) {
 		if (e.code.substring(0, 3) === "Key") {
@@ -291,7 +305,17 @@ addEventListener("keydown", function(e) {
   		directions.up = true;
   	} else if (e.code == "ArrowDown") {
   		directions.down = true;
-  	}
+  	} else if (e.code == "KeyN") {
+		if (!planted) {
+			planted = true;
+			plant = {x: mx, y: my};
+		} else {
+			planted = false;
+		}
+	} else if (e.code == "KeyM") {
+		setClipboard("x: " + Math.round(plant.x / sf) + ", y: " + Math.round(plant.y / sf) + ", w: " + Math.round((mx - plant.x) / sf) + ", h: " + Math.round((my - plant.y) / sf));
+		planted = false;
+	}
 });
 
 
@@ -1372,6 +1396,14 @@ var piece = function(x, y, type, variant, direction, player, level) {
    	    ctx.lineTo((x + 12.5 + ox + (Math.cos(angle + Math.PI * 2 / 3) * 8)) * sf, (y + 12.5 + oy + (Math.sin(angle + Math.PI * 2 / 3) * 8)) * sf)
         ctx.lineTo((x + 12.5 + ox + (Math.cos(angle + Math.PI * 2 / 1.5) * 8)) * sf, (y + 12.5 + oy + (Math.sin(angle + Math.PI * 2 / 1.5) * 8)) * sf);
         ctx.fill()
+		ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";
+		ctx.lineWidth = 1.25 * sf;
+  	    ctx.beginPath();
+        ctx.moveTo((x + 12.5 + ox + (Math.cos(angle) * 8)) * sf, (y + 12.5 + oy + (Math.sin(angle) * 8)) * sf);
+   	    ctx.lineTo((x + 12.5 + ox + (Math.cos(angle + Math.PI * 2 / 3) * 8)) * sf, (y + 12.5 + oy + (Math.sin(angle + Math.PI * 2 / 3) * 8)) * sf)
+        ctx.lineTo((x + 12.5 + ox + (Math.cos(angle + Math.PI * 2 / 1.5) * 8)) * sf, (y + 12.5 + oy + (Math.sin(angle + Math.PI * 2 / 1.5) * 8)) * sf);
+        ctx.lineTo((x + 12.5 + ox + (Math.cos(angle) * 8)) * sf, (y + 12.5 + oy + (Math.sin(angle) * 8)) * sf);
+		ctx.stroke()
       };
       if (this.config[0] == 1) {
       	drawArrow(25 - Math.sin(this.eotDrawWaitTime / 60) * 15, 0, Math.PI);
@@ -4279,6 +4311,7 @@ var piece = function(x, y, type, variant, direction, player, level) {
     this.range = 12;
     this.flyDistance = 0;
     this.target = false;
+	this.turnPlaced = turn;
 
     this.draw = function(x, y) {
       var a = 0;
@@ -4372,7 +4405,11 @@ var piece = function(x, y, type, variant, direction, player, level) {
         }
         if (this.offset >= this.flyDistance) {
           if (this.target) {
-            this.target.takeDamage(2);
+			  var d = 1;
+			if (turn > this.turnPlaced) {
+				var d = 2;
+			}
+            this.target.takeDamage(d);
           }
           this.die();
           for(var gong = 0; gong < 30; gong ++) {
@@ -6761,13 +6798,21 @@ var endTurn = function() {
 
 var ghost = function(x, y, type, variant, rotation) {
 	var drawArrow = function(ox, oy, angle) {
-  	ctx.fillStyle = "rgba(255, 255, 0, 0.4)"
-  	ctx.beginPath();
-    ctx.moveTo((x + 12.5 + ox + (Math.cos(angle) * 8)) * sf, (y + 12.5 + oy + (Math.sin(angle) * 8)) * sf)
-   	ctx.lineTo((x + 12.5 + ox + (Math.cos(angle + Math.PI * 2 / 3) * 8)) * sf, (y + 12.5 + oy + (Math.sin(angle + Math.PI * 2 / 3) * 8)) * sf)
-    ctx.lineTo((x + 12.5 + ox + (Math.cos(angle + Math.PI * 2 / 1.5) * 8)) * sf, (y + 12.5 + oy + (Math.sin(angle + Math.PI * 2 / 1.5) * 8)) * sf);
-    ctx.fill()
-  };
+  	    ctx.fillStyle = "rgba(220, 200, 40, 0.8)"
+  	    ctx.beginPath();
+        ctx.moveTo((x + 12.5 + ox + (Math.cos(angle) * 8)) * sf, (y + 12.5 + oy + (Math.sin(angle) * 8)) * sf);
+   	    ctx.lineTo((x + 12.5 + ox + (Math.cos(angle + Math.PI * 2 / 3) * 8)) * sf, (y + 12.5 + oy + (Math.sin(angle + Math.PI * 2 / 3) * 8)) * sf)
+        ctx.lineTo((x + 12.5 + ox + (Math.cos(angle + Math.PI * 2 / 1.5) * 8)) * sf, (y + 12.5 + oy + (Math.sin(angle + Math.PI * 2 / 1.5) * 8)) * sf);
+        ctx.fill()
+		ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";
+		ctx.lineWidth = 1.25 * sf;
+  	    ctx.beginPath();
+        ctx.moveTo((x + 12.5 + ox + (Math.cos(angle) * 8)) * sf, (y + 12.5 + oy + (Math.sin(angle) * 8)) * sf);
+   	    ctx.lineTo((x + 12.5 + ox + (Math.cos(angle + Math.PI * 2 / 3) * 8)) * sf, (y + 12.5 + oy + (Math.sin(angle + Math.PI * 2 / 3) * 8)) * sf)
+        ctx.lineTo((x + 12.5 + ox + (Math.cos(angle + Math.PI * 2 / 1.5) * 8)) * sf, (y + 12.5 + oy + (Math.sin(angle + Math.PI * 2 / 1.5) * 8)) * sf);
+		ctx.lineTo((x + 12.5 + ox + (Math.cos(angle) * 8)) * sf, (y + 12.5 + oy + (Math.sin(angle) * 8)) * sf);
+        ctx.stroke()
+      };
 	if (type == "pipe") {
   	// right, down, left, up. 1 = input, 2 = output, 0 = nothing.
   	var pipeConfig = [0, 0, 0, 0]
@@ -9672,6 +9717,7 @@ var scan = function() {
   	ctx.fillText("Current selection: ", 15 * sf, 25 * sf);
     ctx.fillText("None", 15 * sf, 42 * sf);
     bonusUi = 0;
+	locked = false;
   }
   if (md && !(mouseInside(10 * sf, 10 * sf, 160 * sf, 340 * sf) || mouseInside(160 * sf, 405 * sf, 320 * sf, 75 * sf)) && bonusUi != 0) {
     md = false;
@@ -9710,16 +9756,19 @@ var scan = function() {
        	md = false;
       	locked = true;
       }
-    } else {
-    	target = 0;
     }
   } else if (!locked) {
   	target = 0;
   } else if (md && !bonusUi) {
-  	md = false;
-    locked = false;
+    if (deselectedLastFrame) {
+    	target = 0;
+	} else {
+		deselectedLastFrame = true;
+	}
   }
 };
+
+var deselectedLastFrame = false;
 
 
 
@@ -11157,7 +11206,7 @@ var shop = function() {
     } else if (s[selectedItem] == "smelter") {
       tempo.cost = 60;
     } else if (s[selectedItem] == "mosquito") {
-      tempo.cost = 23;
+      tempo.cost = 12;
     } else if (s[selectedItem] == "drill m") {
       tempo.cost = 90;
     } else if (s[selectedItem] == "artillery") {
@@ -11519,7 +11568,7 @@ var rotation = function() {
   } else if (!locked) {
   	target = 0;
   } else if (md && mouseInside(0, 0, 500 * sf, 400 * sf)) {
-  	md = false;
+  	
     locked = false;
   }
 
@@ -12155,13 +12204,317 @@ var mainMenu = function() {
 			ctx.lineWidth = 2 * sf;
 			if (md) {
 				md = false;
-				//tutorial
+				queueTransition(90, "tutorial");
 			}
 		}
 		ctx.strokeRect(370 * sf, 136 * sf, d * sf, 24 * sf);
 	}
 	
 };
+
+var currentTips = [];
+var currentTip = 0;
+var currentIndicator = 0;
+
+var tutoUi = function() {
+	currentIndicator = currentTips[currentTip].indicator;
+  //tip ui
+  ctx.font = (16 * sf) + "px Courier New";
+  var words = (currentTips[currentTip].text + ' ').split(" ");
+  var index = 0;
+  var text = [""];
+  while(index < words.length - 1) {
+    if (ctx.measureText(text[text.length - 1] + words[index] + ' ').width < (currentTips[currentTip].w - 10) * sf) {
+      text[text.length - 1] += words[index] + " ";
+    } else {
+      text.push(words[index] + " ");
+    }
+    index ++;
+  }
+
+  ctx.fillStyle = "rgb(200, 200, 200)";
+  ctx.fillRect(currentTips[currentTip].x * sf, currentTips[currentTip].y * sf, currentTips[currentTip].w * sf, (text.length * 20 + 10) * sf);
+
+  ctx.strokeStyle = "rgb(0, 0, 0)";
+  ctx.lineWidth = 1.5 * sf;
+  if (mouseInside(currentTips[currentTip].x * sf, currentTips[currentTip].y * sf, currentTips[currentTip].w * sf, (text.length * 20 + 10) * sf)) {
+    ctx.lineWidth = 3.5 * sf;
+    if (md) {
+      md = false;
+      if (currentTip < currentTips.length - 1) {
+        currentTip ++;
+      } else {
+        currentTip = 0;
+      }
+    }
+  }
+  ctx.strokeRect(currentTips[currentTip].x * sf, currentTips[currentTip].y * sf, currentTips[currentTip].w * sf, (text.length * 20 + 10) * sf);
+
+  ctx.fillStyle = "rgb(0, 0, 0)";
+  ctx.textAlign = "left";
+  for(var i = 0; i < text.length; i++) {
+    ctx.fillText(text[i], (currentTips[currentTip].x + 8) * sf, (currentTips[currentTip].y + 18 + i * 20) * sf);
+  }
+  
+  if (currentIndicator) {
+  	if (currentIndicator.on) {
+		ctx.fillStyle = "rgb(40, 180, 255, 0.5)";
+		ctx.fillRect(currentIndicator.x * sf, currentIndicator.y * sf, currentIndicator.w * sf, currentIndicator.h * sf);
+		ctx.strokeStyle = "rgb(40, 180, 255, 0.8)";
+		ctx.lineWidth = 2 * sf;
+		ctx.strokeRect(currentIndicator.x * sf, currentIndicator.y * sf, currentIndicator.w * sf, currentIndicator.h * sf);
+	}
+  }
+}
+
+var tutoDepth = 0;
+var currentPage = "none";
+var tutoPage = 0;
+
+var tutos = [{type: "pipe", tutos: [{name: "starting off"}, {name: "more advanced tricks"}]}];
+var inTutorial = false;
+
+var beginTuto = function(name) {
+  currentTip = 0;
+  inTutorial = true;
+  if (name == "starting off") {
+    beginTutorialLevel(8, 8,
+	  [{item: "pipe", amount: 2}], 
+	  [{x: 3, y: 6, type: "chest", variant: 0, direction: "up", player: 1}, 
+	  {x: 6, y: 6, type: "chest", variant: 0, direction: "up", player: 1},
+	  {x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1}], 
+	  [{type: "item", x: 3, y: 6, value: "stone"}], 
+	  [{x: 50, y: 350, w: 200, text: "Welcome! To progress with the tutorial, click this box."},
+	  {x: 60, y: 50, w: 200, text: "To win in chess but plumbing, you must destroy your opponent\'s base (to the right)", indicator: {x: 265, y: 63, w: 70, h: 50, on: true}},
+	  {x: 340, y: 220, w: 140, text: "To the left of this is your base. You must defend it against your opponent.", indicator: {x: 265, y: 240, w: 70, h: 50, on: true}},
+	  {x: 340, y: 220, w: 140, text: "Let me introduce you to some of these buttons down here."},
+	  {x: 400, y: 180, w: 95, text: "This is the Shop button, where you can buy items with your scrap.", indicator: {x: 395, y: 415, w: 100, h: 40, on: true}},
+	  {x: 400, y: 224, w: 95, text: "Below it, you can see what pieces you already have in the place menu.", indicator: {x: 395, y: 455, w: 100, h: 40, on: true}},
+	  {x: 400, y: 224, w: 95, text: "Try opening it! I\'ll wait for you", indicator: {x: 395, y: 455, w: 100, h: 40, on: true}},
+	  {x: 200, y: 224, w: 125, text: "See those 2 pipes? They can each transport 1 item per turn.", indicator: {x: 200, y: 405, w: 45, h: 45, on: true}},
+	  {x: 80, y: 224, w: 145, text: "By the way, each piece has an inventory. You can exit the menu now."},
+	  {x: 300, y: 300, w: 145, text: "See that spyglass down there? Try clicking on it or pressing shift.", indicator: {x: 355, y: 455, w: 40, h: 40, on: true}},
+	  {x: 360, y: 40, w: 130, text: "Now you can click on stuff, and that long menu on the side will tell you more about it! Try clicking on your base section with the blue rectangle.", indicator: {x: 270, y: 245, w: 36, h: 36, on: true}},
+	  {x: 250, y: 40, w: 190, text: "You can see the piece\'s inventory here, as well as things like health and energy. (I\'ll get to those in a second)"},
+	  {x: 20, y: 200, w: 120, text: "See where it says Selling? Try clicking on that!", indicator: {x: 11, y: 86, w: 68, h: 26, on: true}},
+	  {x: 20, y: 200, w: 200, text: "That\'s where you would be able to sell items in your base for scrap, if you had any. You can close it now :3"},
+	  {x: 300, y: 40, w: 170, text: "Now, let\'s practice! Try selecting the leftmost chest and mousing over its inventory.", indicator: {x: 246, y: 195, w: 34, h: 36, on: true}},
+	  {x: 300, y: 40, w: 170, text: "See that stone it has? We\'re gonna practice using pipes by moving it to the other chest!"},
+	  {x: 250, y: 240, w: 200, text: "First, close this menu, and go to the placing menu (you can also press \"C\"!)", indicator: {x: 394, y: 454, w: 101, h: 42, on: true}},
+	  {x: 280, y: 270, w: 200, text: "Next, you\'re gonna want to place these pipes facing to the right (rotate with \"R\")", indicator: {x: 270, y: 194, w: 61, h: 38, on: true}},
+	  {x: 230, y: 260, w: 200, text: "Once you\'re done with that, close out of the menu and click on the check mark icon (or press \"Z\"!)", indicator: {x: 315, y: 456, w: 39, h: 38, on: true}},
+	  {x: 230, y: 260, w: 200, text: "In this menu, you can order the moves that you want your pieces to make."},
+	  {x: 130, y: 240, w: 300, text: "You can click and drag on the glowing green tiles to order them. Try to order the pipes so that the rock is transfered, and click the green check mark once you're done.", indicator: {x: 270, y: 195, w: 62, h: 34, on: true}},
+	  {x: 160, y: 240, w: 200, text: "It even shows you a little animation of what\'s happening :3"},
+	  {x: 130, y: 240, w: 250, text: "Now, see if you transfered the rock correctly. If you didn\'t... idk what to tell you"},
+	  {x: 130, y: 240, w: 250, text: "Anyways, good job! I\'ll see you in the next tutorial :P"}]);
+  } else if (name == "more advanced tricks") {
+  	beginTutorialLevel(5, 5, 
+	  [{item: "pipe", amount: 4}], 
+	  [{x: 1, y: 3, type: "chest", variant: 0, direction: "up", player: 1},
+	  {x: 5, y: 3, type: "chest", variant: 0, direction: "up", player: 1},
+	  {x: 3, y: 1, type: "chest", variant: 0, direction: "up", player: 1},
+	  {x: 3, y: 5, type: "chest", variant: 0, direction: "up", player: 1},
+	  {x: 3, y: 3, type: "chest", variant: 0, direction: "up", player: 1},],
+	  [{type: "item", x: 1, y: 3, value: "gold"},
+	  {type: "item", x: 3, y: 1, value: "gold"}],
+	  [{x: 50, y: 350, w: 200, text: "finish this bs bruh"}]);
+  }
+}
+
+var tutoIcon = function(x, y, icon) {
+	ctx.font = (12 * sf) + "px Courier New";
+	ctx.textAlign = "center";
+	ctx.fillStyle = "rgb(150, 250, 200";
+	ctx.fillRect((x * sf - (ctx.measureText(icon).width + 6 * sf) / 2), (y - 35) * sf, ctx.measureText(icon).width + 6 * sf, 15 * sf);
+	ctx.fillStyle = "rgb(0, 0, 0)";
+	ctx.fillText(icon, x * sf, (y - 25) * sf);
+	ctx.fillStyle = "rgb(200, 200, 200)";
+	ctx.fillRect((x - 15) * sf, (y - 15) * sf, 30 * sf, 30 * sf);
+	drawIcon(icon, x, y);
+
+  ctx.strokeStyle = "rgb(0, 0, 0)";
+  ctx.lineWidth = 1 * sf;
+	if (mouseInside((x - 15) * sf, (y - 15) * sf, 30 * sf, 30 * sf)) {
+    ctx.lineWidth = 2 * sf;
+    if (md) {
+		  md = false;
+		  tutoDepth = 1;
+		  currentPage = icon;
+    }
+	}
+  ctx.strokeRect((x - 15) * sf, (y - 15) * sf, 30 * sf, 30 * sf);
+}
+
+var beginTutorialLevel = function(bw, bh, inv, ps, special, ui) {
+  currentTips = ui;
+  whereAt = "playing";
+  isMultiplayer = false;
+  var b = new platform(8, 3, bw, bh, "main");
+  platforms = [b];
+
+  for(var i = 0; i < ps.length; i++) {
+    var p = new piece(ps[i].x + 8, ps[i].y + 3, ps[i].type, ps[i].variant, ps[i].direction, ps[i].player, "main");
+    b.grid[ps[i].x - 1][ps[i].y - 1] = p;
+  }
+
+  for(var i = 0; i < special.length; i++) {
+    if (special[i].type == "item") {
+      if (b.grid[special[i].x - 1][special[i].y - 1]) {
+        b.grid[special[i].x - 1][special[i].y - 1].inventory.push(special[i].value);
+      }
+    }
+  }
+
+  p1.items = inv;
+}
+
+var tutorial = function() {
+	menuCycle += 1;
+	ctx.fillStyle = "rgb(80, 0, 10)";
+	ctx.fillRect(0, 0, 500 * sf, 500 * sf);
+	
+	var rad = 250 + Math.sin(menuCycle / 180) * 150;
+	var r = rad * sf * Math.PI * 0.25;
+	
+	ctx.fillStyle = "rgb(10, 35, 80)";
+	var o = 0;
+	for(var i = 0; i < 4; i++) {
+		ctx.beginPath();
+		ctx.arc((250 + Math.cos(menuCycle / 60 + o) * rad) * sf, (250 + Math.sin(menuCycle / 60 + o) * rad) * sf, r, 0, Math.PI * 2, false);
+		ctx.fill();
+		o += Math.PI * 0.5;
+	}
+	
+	ctx.fillStyle = "rgb(150, 130, 210)";
+	ctx.font = (35 * sf) + "px Courier New";
+	ctx.textAlign = "center";
+	ctx.fillText("Tutorials", 250 * sf, 50 * sf);
+	
+	
+	
+	//finish the arrows pls :3
+	
+	if (tutoDepth == 0) {
+		var pages = Math.ceil(listOfPieces.length / 6);
+    ctx.fillStyle = "rgb(130, 130, 130)";
+	  ctx.fillRect(150 * sf, 100 * sf, 80 * sf, 50 * sf);
+	  ctx.fillRect(285 * sf, 100 * sf, 80 * sf, 50 * sf);
+	
+	  ctx.fillStyle = "rgb(50, 50, 50)";
+	  ctx.beginPath();
+	  ctx.moveTo(225 * sf, 105 * sf);
+	  ctx.lineTo(225 * sf, 145 * sf);
+	  ctx.lineTo(155 * sf, 125 * sf);
+	  ctx.fill();
+	  ctx.beginPath();
+	  ctx.moveTo(290 * sf, 105 * sf);
+	  ctx.lineTo(290 * sf, 145 * sf);
+	  ctx.lineTo(360 * sf, 125 * sf);
+	  ctx.fill();
+
+    ctx.strokeStyle = "rgb(200, 200, 200)";
+    ctx.lineWidth = 2 * sf;
+    if (mouseInside(150 * sf, 100 * sf, 80 * sf, 50 * sf)) {
+      ctx.lineWidth = 4 * sf;
+      if (md) {
+        md = false;
+        if (tutoPage > 0) {
+          tutoPage --;
+        } else {
+          tutoPage = pages - 1;
+        }
+      }
+    }
+    ctx.strokeRect(150 * sf, 100 * sf, 80 * sf, 50 * sf);
+
+    ctx.lineWidth = 2 * sf;
+    if (mouseInside(285 * sf, 100 * sf, 80 * sf, 50 * sf)) {
+      ctx.lineWidth = 4 * sf;
+      if (md) {
+        md = false;
+        if (tutoPage < pages - 1) {
+          tutoPage ++;
+        } else {
+          tutoPage = 0;
+        }
+      }
+    }
+    ctx.strokeRect(285 * sf, 100 * sf, 80 * sf, 50 * sf);
+
+
+		if (tutoPage == pages - 1 && listOfPieces.length % 6 != 0) {
+			for(var i = 0; i < listOfPieces.length % 6; i++) {
+				if (i <= 2) {
+					tutoIcon(125 + 133 * i, 200, listOfPieces[i + tutoPage * 6]);
+				} else {
+					tutoIcon(125 + 133 * (i - 3), 350, listOfPieces[i + tutoPage * 6]);
+				}
+			}
+		} else {
+			for(var i = 0; i < 6; i++) {
+				if (i <= 2) {
+					tutoIcon(125 + 133 * i, 200, listOfPieces[i + tutoPage * 6]);
+				} else {
+					tutoIcon(125 + 133 * (i - 3), 350, listOfPieces[i + tutoPage * 6]);
+				}
+			}
+		}
+	} else if (tutoDepth == 1) {
+    var t = -1;
+    for(var i = 0; i < tutos.length; i++) {
+      if (tutos[i].type == currentPage) {
+        t = i;
+      }
+    }
+    if (t != -1) {
+      for(var i = 0; i < tutos[t].tutos.length; i++) {
+        ctx.fillStyle = "rgb(200, 200, 200)";
+        ctx.font = (16 * sf) + "px Courier New";
+        ctx.fillRect((250) * sf - (ctx.measureText(tutos[t].tutos[i].name).width + 8 * sf) / 2, (190 + i * 60) * sf, ctx.measureText(tutos[t].tutos[i].name).width + 8 * sf, 30  * sf);
+        ctx.fillStyle = "rgb(0, 0, 0)";
+        ctx.textAlign = "center";
+        ctx.fillText(tutos[t].tutos[i].name, (250) * sf, (206 + i * 60) * sf);
+
+        ctx.strokeStyle = "rgb(0, 0, 0)";
+        ctx.lineWidth = 1.5 * sf;
+        if (mouseInside((250) * sf - (ctx.measureText(tutos[t].tutos[i].name).width + 8 * sf) / 2, (190 + i * 60) * sf, ctx.measureText(tutos[t].tutos[i].name).width + 8 * sf, 30  * sf)) {
+          ctx.lineWidth = 3.5 * sf;
+          if (md) {
+            md = false;
+            beginTuto(tutos[t].tutos[i].name);
+          }
+        }
+        ctx.strokeRect((250) * sf - (ctx.measureText(tutos[t].tutos[i].name).width + 8 * sf) / 2, (190 + i * 60) * sf, ctx.measureText(tutos[t].tutos[i].name).width + 8 * sf, 30  * sf);
+      }
+    }
+  }
+	
+	ctx.fillStyle = "rgb(30, 80, 170)";
+	ctx.fillRect(10 * sf, 10 * sf, 80 * sf, 40 * sf);
+	ctx.fillStyle = "rgb(0, 0, 0)";
+	ctx.font = (20 * sf) + "px Courier New";
+	ctx.textAlign = "center";
+	ctx.fillText("Back", 50 * sf, 35 * sf);
+	
+	ctx.lineWidth = 2 * sf;
+	if (mouseInside(10 * sf, 10 * sf, 80 * sf, 40 * sf)) {
+		ctx.lineWidth = 4 * sf;
+		if (md) {
+			md = false;
+			if (tutoDepth == 0) {
+				queueTransition(90, "mainMenu");
+			} else {
+				tutoDepth --;
+			}
+		}
+	}
+	ctx.strokeStyle = "rgb(200, 200, 200)";
+	ctx.strokeRect(10 * sf, 10 * sf, 80 * sf, 40 * sf);
+}
 
 var inTransition = false;
 var transitionTime = 0;
@@ -12771,8 +13124,13 @@ var loop = function() {
 	
 	
 	sf = size / 500
+	if (deselectedLastFrame && !md) {
+		deselectedLastFrame = false;
+	}
 if (whereAt == "mainMenu") {
 	mainMenu();
+} else if (whereAt == "tutorial") {
+	tutorial();
 } else if (whereAt == "playing") {
 	
 	if (hasEndedGame) {
@@ -13433,9 +13791,33 @@ if (whereAt == "mainMenu") {
   for(var i = 0; i < particles.length; i++) {
     particles[i].die();
   }
+
+  if (inTutorial) {
+    tutoUi();
+  }
   
   if (chatToggle) {
   	chat();
+  }
+  
+  if (inTutorial) {
+  	ctx.fillStyle = "rgb(30, 80, 170)";
+	ctx.fillRect(10 * sf, 10 * sf, 80 * sf, 40 * sf);
+	ctx.fillStyle = "rgb(0, 0, 0)";
+	ctx.font = (20 * sf) + "px Courier New";
+	ctx.textAlign = "center";
+	ctx.fillText("Back", 50 * sf, 35 * sf);
+	
+	ctx.lineWidth = 2 * sf;
+	if (mouseInside(10 * sf, 10 * sf, 80 * sf, 40 * sf)) {
+		ctx.lineWidth = 4 * sf;
+		if (md) {
+			md = false;
+			queueTransition(90, "tutorial");
+		}
+	}
+	ctx.strokeStyle = "rgb(200, 200, 200)";
+	ctx.strokeRect(10 * sf, 10 * sf, 80 * sf, 40 * sf);
   }
   
 }
@@ -13444,6 +13826,19 @@ docsButton();
 if (inTransition) {
 	doTransition();
 }
+
+ctx.fillStyle = "rgb(255, 255, 255)";
+ctx.font = (20 * sf) + "px Courier New";
+ctx.textAlign = "left";
+ctx.fillText("X: " + Math.round(mx / sf) + ", Y: " + Math.round(my / sf), 12 * sf, 30 * sf);
+
+if (planted) {
+	ctx.fillText("W: " + Math.round((mx - plant.x) / sf) + ", H: " + Math.round((my - plant.y) / sf), 12 * sf, 55 * sf);
+	ctx.strokeStyle = "rgb(255, 255, 255)";
+	ctx.lineWidth = 2 * sf;
+	ctx.strokeRect(plant.x, plant.y, mx - plant.x, my - plant.y);
+}
+
 
 
   
