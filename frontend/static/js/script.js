@@ -8987,48 +8987,24 @@ var scan = function() {
           if (s == "") {
           	s = "Empty"
           }
-          ctx.fillStyle = "rgb(120, 120, 120)";
-          ctx.fillRect(15 * sf, (ioffset) * sf, 108 * sf, 18 * sf);
           ctx.fillStyle = "rgb(0, 0, 0)";
           ctx.font = (15 * sf) + "px Georgia";
-          ctx.fillText("View Inventory", 19 * sf, (ioffset + 13) * sf);
-          ctx.fillText("(" + target.inventory.length + "/" + target.inventorySize + ")", 125 * sf, (ioffset + 13) * sf);
+          ctx.fillText("Inventory (" + target.inventory.length + "/" + target.inventorySize + "):", 19 * sf, (ioffset + 13) * sf);
           ctx.lineWidth = 1 * sf;
           ctx.strokeStyle = "rgb(0, 0, 0)";
-          var a = false;
-          if (mouseInside(15 * sf, (ioffset) * sf, 108 * sf, 18 * sf)) {
-            ctx.lineWidth = 2 * sf;
-            a = true;
-          }
-          ctx.strokeRect(15 * sf, (ioffset) * sf, 108 * sf, 18 * sf);
-          if (a) {
-            for(var j = 0; j < target.inventory.length; j++) {
-              ioffset += 15;
-              ctx.fillText(target.inventory[j], 15 * sf, (ioffset + 13) * sf);
-            } 
-          }
+          for(var j = 0; j < target.inventory.length; j++) {
+            ioffset += 15;
+            ctx.fillText(target.inventory[j], 15 * sf, (ioffset + 13) * sf);
+          } 
           ioffset += 20;
         } else if (ilist[i] == "resources") {
-          ctx.fillStyle = "rgb(120, 120, 120)";
-          ctx.fillRect(15 * sf, (ioffset) * sf, 108 * sf, 18 * sf);
           ctx.fillStyle = "rgb(0, 0, 0)";
           ctx.font = (15 * sf) + "px Georgia";
-          ctx.fillText("View Resources", 19 * sf, (ioffset + 13) * sf);
-          ctx.fillText("(" + target.resources.length + ")", 125 * sf, (ioffset + 13) * sf);
-          ctx.lineWidth = 1 * sf;
-          ctx.strokeStyle = "rgb(0, 0, 0)";
-          var a = false;
-          if (mouseInside(15 * sf, (ioffset) * sf, 108 * sf, 18 * sf)) {
-            ctx.lineWidth = 2 * sf;
-            a = true;
-          }
-          ctx.strokeRect(15 * sf, (ioffset) * sf, 108 * sf, 18 * sf);
-          if (a) {
-            for(var j = 0; j < target.resources.length; j++) {
-              ioffset += 15;
-              ctx.fillText(target.resources[j], 15 * sf, (ioffset + 13) * sf);
-            } 
-          }
+          ctx.fillText("Resources (" + target.resources.length + "): ", 19 * sf, (ioffset + 13) * sf);
+          for(var j = 0; j < target.resources.length; j++) {
+            ioffset += 15;
+            ctx.fillText(target.resources[j], 15 * sf, (ioffset + 13) * sf);
+          } 
           ioffset += 20;
         } else if (ilist[i] == "health") {
           ctx.font = (15 * sf) + "px Georgia";
@@ -9720,8 +9696,11 @@ var scan = function() {
 	locked = false;
   }
   if (md && !(mouseInside(10 * sf, 10 * sf, 160 * sf, 340 * sf) || mouseInside(160 * sf, 405 * sf, 320 * sf, 75 * sf)) && bonusUi != 0) {
-    md = false;
-    bonusUi = 0;
+    if (deselectedLastFrame) {
+    	bonusUi = 0;
+	  } else {
+	  	deselectedLastFrame = true;
+	  }
   }
   //if locked
   if (locked) {
@@ -9737,7 +9716,7 @@ var scan = function() {
     ctx.fillText("X: " + lock.x + ", Y: " + lock.y, 15 * sf, 63 * sf);
   }
   //detection
-  if (accessPoint(Math.ceil(mx / (25 * sf)), Math.ceil(my / (25 * sf))) != null && !locked && !bonusUi) {
+  if (accessPoint(Math.ceil(mx / (25 * sf)), Math.ceil(my / (25 * sf))) && !locked && !bonusUi) {
   	var x = Math.ceil(mx / (25 * sf))
     var y = Math.ceil(my / (25 * sf))
     lock.x = x;
@@ -12271,7 +12250,12 @@ var tutoDepth = 0;
 var currentPage = "none";
 var tutoPage = 0;
 
-var tutos = [{type: "pipe", tutos: [{name: "starting off"}, {name: "more advanced tricks"}]}];
+var tutos = [
+{type: "pipe", tutos: [{name: "starting off"}, {name: "more advanced tricks"}]}, 
+{type: "generator", tutos: [{name: "the generator 101"}, {name: "integration (advanced)"}]}, 
+{type: "harvester", tutos: [{name: "about the harvester"}]}, 
+{type: "chipper", tutos: [{name: "the chipper 101"}]}];
+
 var inTutorial = false;
 
 var beginTuto = function(name) {
@@ -12320,8 +12304,88 @@ var beginTuto = function(name) {
 	  {x: 3, y: 5, type: "chest", variant: 0, direction: "up", player: 1},
 	  {x: 3, y: 3, type: "chest", variant: 0, direction: "up", player: 1},],
 	  [{type: "item", x: 1, y: 3, value: "gold"},
-	  {type: "item", x: 3, y: 1, value: "gold"}],
-	  [{x: 50, y: 350, w: 200, text: "finish this bs bruh"}]);
+	  {type: "item", x: 3, y: 1, value: "organic matter"}],
+	  [{x: 50, y: 320, w: 200, text: "Welcome to the advanced tutorial! Click me to progress."},
+    {x: 50, y: 230, w: 200, text: "For this level, you have 4 pipes to work with (remember to rotate with r and t!)"},
+    {x: 100, y: 300, w: 200, text: "There is a gold item in the left chest (here!)", indicator: {x: 194, y: 121, w: 34, h: 33, on: true}},
+    {x: 100, y: 300, w: 200, text: "There is also an organic matter item in the top chest (here!)", indicator: {x: 248, y: 70, w: 31, h: 33, on: true}},
+    {x: 100, y: 270, w: 300, text: "Your goal is to move the organic matter to the bottom chest, and the gold to the right chest. Good luck!"}]);
+  } else if (name == "the generator 101") {
+    beginTutorialLevel(8, 8, 
+	  [{item: "generator", amount: 2}], 
+	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1}],
+	  [],
+	  [{x: 50, y: 320, w: 300, text: "The generator is one of the most important pieces in chess but plumbing (click me to progress!)"},
+    {x: 50, y: 230, w: 200, text: "Each turn, it can generate one energy item, and then pass it to an adjacent piece."},
+    {x: 100, y: 300, w: 200, text: "To start, go to the place menu (or click c) and put a generator right here.", indicator: {x: 320, y: 246, w: 34, h: 33, on: true}},
+    {x: 100, y: 300, w: 200, text: "Next, go to the scan menu (or press shift) and select the generator tile.", indicator: {x: 320, y: 246, w: 34, h: 33, on: true}},
+    {x: 150, y: 295, w: 300, text: "Now, you\'re going to select auto config in the scan menu (here!)", indicator: {x: 12, y: 107, w: 114, h: 25, on: true}},
+    {x: 165, y: 295, w: 230, text: "Next, click the active check box (right here!)", indicator: {x: 162, y: 427, w: 27, h: 27, on: true}},
+    {x: 195, y: 45, w: 250, text: "Now, you can see a little indicator showing where the generator will try to put the item. Try clicking the rotate button (here!) to make it output to the base.", indicator: {x: 345, y: 427, w: 29, h: 28, on: true}},
+    {x: 365, y: 45, w: 120, text: "Cool! Now, close this menu and go to sequencing (or press z)", indicator: {x: 315, y: 455, w: 40, h: 40, on: true}},
+    {x: 365, y: 45, w: 120, text: "Just click the generator, and then click the big check mark.", indicator: {x: 320, y: 246, w: 35, h: 34, on: true}},
+    {x: 165, y: 295, w: 240, text: "Awesome! Now, you can check your base\'s inventory and see the energy you just created!", indicator: {x: 270, y: 245, w: 35, h: 35, on: true}}]);
+
+  } else if (name == "about the harvester") {
+    beginTutorialLevel(8, 8, 
+	  [{item: "generator", amount: 3}, {item: "harvester", amount: 3}, {item: "pipe", amount: 5}], 
+	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
+    {x: 3, y: 5, type: "rock", variant: 0, direction: "up", player: "resource"},
+    {x: 5, y: 5, type: "tree", variant: 0, direction: "up", player: "resource"},
+    {x: 7, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"}],
+	  [],
+	  [{x: 50, y: 320, w: 300, text: "The harvester is an important early game economy piece (click me to progress!)"},
+    {x: 50, y: 230, w: 200, text: "Each turn, it uses 1 energy item to harvest the resource in front of itself."},
+    {x: 100, y: 300, w: 200, text: "You can route these resources back to your base to sell them, or use them in other ways."},
+    {x: 100, y: 300, w: 200, text: "To begin, go to the place menu and try placing a harvester here, facing the rock.", indicator: {x: 246, y: 195, w: 34, h: 35, on: true}},
+    {x: 150, y: 295, w: 300, text: "Similarly to the generator, the harvester can also auto output."},
+    {x: 165, y: 295, w: 230, text: "To power the harvester, put a generator to its left (here)", indicator: {x: 221, y: 196, w: 35, h: 34, on: true}},
+    {x: 195, y: 45, w: 250, text: "Now, make the generator output into the harvester (hint: press shift!)"},
+    {x: 365, y: 45, w: 120, text: "Now, go back to the place menu and put two pipes going from the harvester to the base. (Remember to use T to change the pipe\'s type!)", indicator: {x: 246, y: 220, w: 33, h: 59, on: true}},
+    {x: 355, y: 45, w: 130, text: "Once you\'ve done that, go ahead and sequence (press Z), starting with the generator, then the harvester, then the pipes."},
+    {x: 165, y: 295, w: 240, text: "Cool! Now, you can check your base\'s storage and see the stone you just got.", indicator: {x: 270, y: 245, w: 35, h: 35, on: true}},
+    {x: 105, y: 295, w: 300, text: "Now, I\'m gonna show you a cool technique you can use to save pipes. First, put a harvester facing the gold.", indicator: {x: 346, y: 196, w: 32, h: 34, on: true}},
+    {x: 105, y: 285, w: 280, text: "Now, instead of putting the generator to the side of the harvester, put the generator under it (here!).", indicator: {x: 346, y: 222, w: 31, h: 31, on: true}},
+    {x: 105, y: 285, w: 280, text: "Next, make the generator output into the harvester (hint: press shift!)"},
+    {x: 105, y: 285, w: 280, text: "Here\'s where things get a little confusing. Go ahead and make the harvester output into the generator."},
+    {x: 105, y: 285, w: 280, text: "This lets us take the resource out of the generator instead of the harvester, meaning we now use one less pipe!"},
+    {x: 105, y: 285, w: 280, text: "Now, use pipes to connect the generator to the base. (remember, change pipes with R and T!)"},
+    {x: 105, y: 285, w: 280, text: "Now that you\'ve done that, its time to sequence! (press Z)."},
+    {x: 105, y: 285, w: 280, text: "For this set of pieces, always go in the order generator, harvester, pipes. Click the check mark when you\'re done."},
+    {x: 105, y: 285, w: 280, text: "Awesome! You can see the gold in your base now, if you want. You could even practice selling the resources you got."},
+    {x: 105, y: 285, w: 280, text: "By the way, you can check the items left to harvest in a resource in the scan menu (shift)."},
+    {x: 105, y: 285, w: 280, text: "Next, I challenge you to harvest from the tree in whichever way you want. Good luck!"}]);
+
+  } else if (name == "the chipper 101") {
+  	beginTutorialLevel(8, 8,
+	  [{item: "generator", amount: 2}, {item: "chipper", amount: 1}],
+	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1}], 
+	  [],
+	  [{x: 10, y: 100, w: 180, text: "Welcome to the chipper tutorial! To progress with the tutorial, click this box."},
+	  {x: 160, y: 250, w: 220, text: "As I\'ve told you before, you\'re primary goal in this game is to destroy your opponent\'s base (here!)", indicator: {x: 265, y: 63, w: 70, h: 50, on: true}},
+	  {x: 160, y: 250, w: 140, text: "To do that, you use attacking pieces, like the chipper!"},
+	  {x: 160, y: 280, w: 250, text: "Let\'s start by placing a chipper here. It has to be this far from our base, since it has limited range.", indicator: {x: 271, y: 171, w: 33, h: 34, on: true}},
+	  {x: 160, y: 280, w: 250, text: "The chipper needs power to shoot, so let\'s put a generator here.", indicator: {x: 271, y: 195, w: 33, h: 34, on: true}},
+	  {x: 160, y: 280, w: 250, text: "Remember to make the generator auto-output into the chipper! (hint: press shift)", indicator: {x: 271, y: 195, w: 33, h: 34, on: true}},
+	  {x: 40, y: 290, w: 300, text: "Once you\'ve done that, go to sequencing (press Z) and select the generator, then the chipper."},
+	  {x: 40, y: 290, w: 300, text: "Sequencing the chipper makes it consume all energy items in its inventory, and convert them into stored energy. Up to 2 energy can be converted by the chipper per turn."},
+	  {x: 40, y: 290, w: 300, text: "Now that you\'ve done that, select the chipper (press shift)."},
+	  {x: 200, y: 300, w: 230, text: "Some pieces (like the chipper) have an activated ability. This ability can be activated unlimited times per turn.", indicator: {x: 12, y: 126, w: 77, h: 27, on: true}},
+	  {x: 200, y: 300, w: 230, text: "When activated, the chipper consumes 1 stored energy to shoot for 1 damage, hitting the first thing in front of it."},
+	  {x: 200, y: 300, w: 230, text: "It has a range of up to 4 tiles (looks like this)", indicator: {x: 276, y: 73, w: 22, h: 103, on: true}},
+	  {x: 200, y: 300, w: 230, text: "Anyways, you can shoot it now! (press activate)", indicator: {x: 11, y: 128, w: 78, h: 24, on: true}},
+	  {x: 200, y: 300, w: 230, text: "Pew! Now, click on the opponent\'s base indicator, and see the damage you did.", indicator: {x: 273, y: 71, w: 32, h: 35, on: true}},
+	  {x: 200, y: 300, w: 230, text: "Each base starts with 5 health, by the way, and hitting any part of a base will damage it.", indicator: {x: 273, y: 71, w: 32, h: 35, on: true}},
+	  {x: 200, y: 300, w: 230, text: "This concludes the tutorial, see you in the next one!", indicator: {x: 273, y: 71, w: 32, h: 35, on: true}}]);
   }
 }
 
@@ -12477,7 +12541,7 @@ var tutorial = function() {
         ctx.fillRect((250) * sf - (ctx.measureText(tutos[t].tutos[i].name).width + 8 * sf) / 2, (190 + i * 60) * sf, ctx.measureText(tutos[t].tutos[i].name).width + 8 * sf, 30  * sf);
         ctx.fillStyle = "rgb(0, 0, 0)";
         ctx.textAlign = "center";
-        ctx.fillText(tutos[t].tutos[i].name, (250) * sf, (206 + i * 60) * sf);
+        ctx.fillText(tutos[t].tutos[i].name, (250) * sf, (209 + i * 60) * sf);
 
         ctx.strokeStyle = "rgb(0, 0, 0)";
         ctx.lineWidth = 1.5 * sf;
@@ -13608,7 +13672,8 @@ if (whereAt == "mainMenu") {
     ctx.fill();
     ctx.lineWidth = 1 * sf;
     if (mouseInside(360 * sf, 460 * sf, 30 * sf, 30 * sf)) {
-    	ctx.lineWidth = 3 * sf;
+		ctx.lineWidth = 3 * sf;
+		
       if (md) {
       	md = false;
         mode = "scan"
@@ -13631,9 +13696,9 @@ if (whereAt == "mainMenu") {
     ctx.stroke();
     ctx.lineJoin = "miter"
     
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 1 * sf;
     if (mouseInside(320 * sf, 460 * sf, 30 * sf, 30 * sf)) {
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3 * sf;
       if (md) {
         mode = "sequencing";
       }
@@ -13739,6 +13804,81 @@ if (whereAt == "mainMenu") {
       }
     }
     ctx.strokeRect(160 * sf, 425 * sf, 150 * sf, 60 * sf);
+	
+	//tooltips
+	
+	if (mouseInside(400 * sf, 460 * sf, 90 * sf, 30 * sf)) {
+    	ctx.fillStyle = "rgb(200, 210, 130)";
+		ctx.font = (15 * sf) + "px Courier New";
+		ctx.fillRect(445 * sf - (ctx.measureText("Place").width + 6 * sf) * 0.5, 435 * sf, ctx.measureText("Place").width + 6 * sf, 18 * sf);
+		ctx.fillStyle = "rgb(0, 0, 0)";
+		ctx.textAlign = "center";
+		ctx.fillText("Place", 445 * sf, 448 * sf);
+		ctx.lineWidth = 1 * sf;
+		ctx.strokeStyle = "rgb(0, 0, 0)";
+		ctx.strokeRect(445 * sf - (ctx.measureText("Place").width + 6 * sf) * 0.5, 435 * sf, ctx.measureText("Place").width + 6 * sf, 18 * sf);
+	}
+	
+	if (mouseInside(360 * sf, 460 * sf, 30 * sf, 30 * sf)) {
+    	ctx.fillStyle = "rgb(200, 210, 130)";
+		ctx.font = (15 * sf) + "px Courier New";
+		ctx.fillRect(375 * sf - (ctx.measureText("Scan").width + 6 * sf) * 0.5, 435 * sf, ctx.measureText("Scan").width + 6 * sf, 18 * sf);
+		ctx.fillStyle = "rgb(0, 0, 0)";
+		ctx.textAlign = "center";
+		ctx.fillText("Scan", 375 * sf, 448 * sf);
+		ctx.lineWidth = 1 * sf;
+		ctx.strokeStyle = "rgb(0, 0, 0)";
+		ctx.strokeRect(375 * sf - (ctx.measureText("Scan").width + 6 * sf) * 0.5, 435 * sf, ctx.measureText("Scan").width + 6 * sf, 18 * sf);
+	}
+	
+	if (mouseInside(320 * sf, 460 * sf, 30 * sf, 30 * sf)) {
+    	ctx.fillStyle = "rgb(200, 210, 130)";
+		ctx.font = (15 * sf) + "px Courier New";
+		ctx.fillRect(335 * sf - (ctx.measureText("Sequencing").width + 6 * sf) * 0.5, 435 * sf, ctx.measureText("Sequencing").width + 6 * sf, 18 * sf);
+		ctx.fillStyle = "rgb(0, 0, 0)";
+		ctx.textAlign = "center";
+		ctx.fillText("Sequencing", 335 * sf, 448 * sf);
+		ctx.lineWidth = 1 * sf;
+		ctx.strokeStyle = "rgb(0, 0, 0)";
+		ctx.strokeRect(335 * sf - (ctx.measureText("Sequencing").width + 6 * sf) * 0.5, 435 * sf, ctx.measureText("Sequencing").width + 6 * sf, 18 * sf);
+	}
+	
+	if (mouseInside(400 * sf, 420 * sf, 90 * sf, 30 * sf)) {
+    	ctx.fillStyle = "rgb(200, 210, 130)";
+		ctx.font = (15 * sf) + "px Courier New";
+		ctx.fillRect(445 * sf - (ctx.measureText("Shop").width + 6 * sf) * 0.5, 395 * sf, ctx.measureText("Shop").width + 6 * sf, 18 * sf);
+		ctx.fillStyle = "rgb(0, 0, 0)";
+		ctx.textAlign = "center";
+		ctx.fillText("Shop", 445 * sf, 408 * sf);
+		ctx.lineWidth = 1 * sf;
+		ctx.strokeStyle = "rgb(0, 0, 0)";
+		ctx.strokeRect(445 * sf - (ctx.measureText("Shop").width + 6 * sf) * 0.5, 395 * sf, ctx.measureText("Shop").width + 6 * sf, 18 * sf);
+	}
+	
+	if (mouseInside(360 * sf, 420 * sf, 30 * sf, 30 * sf)) {
+    	ctx.fillStyle = "rgb(200, 210, 130)";
+		ctx.font = (15 * sf) + "px Courier New";
+		ctx.fillRect(375 * sf - (ctx.measureText("Rotate").width + 6 * sf) * 0.5, 395 * sf, ctx.measureText("Rotate").width + 6 * sf, 18 * sf);
+		ctx.fillStyle = "rgb(0, 0, 0)";
+		ctx.textAlign = "center";
+		ctx.fillText("Rotate", 375 * sf, 408 * sf);
+		ctx.lineWidth = 1 * sf;
+		ctx.strokeStyle = "rgb(0, 0, 0)";
+		ctx.strokeRect(375 * sf - (ctx.measureText("Rotate").width + 6 * sf) * 0.5, 395 * sf, ctx.measureText("Rotate").width + 6 * sf, 18 * sf);
+	}
+	
+	if (mouseInside(320 * sf, 420 * sf, 30 * sf, 30 * sf)) {
+    	ctx.fillStyle = "rgb(200, 210, 130)";
+		ctx.font = (15 * sf) + "px Courier New";
+		ctx.fillRect(335 * sf - (ctx.measureText("Delete").width + 6 * sf) * 0.5, 395 * sf, ctx.measureText("Delete").width + 6 * sf, 18 * sf);
+		ctx.fillStyle = "rgb(0, 0, 0)";
+		ctx.textAlign = "center";
+		ctx.fillText("Delete", 335 * sf, 408 * sf);
+		ctx.lineWidth = 1 * sf;
+		ctx.strokeStyle = "rgb(0, 0, 0)";
+		ctx.strokeRect(335 * sf - (ctx.measureText("Delete").width + 6 * sf) * 0.5, 395 * sf, ctx.measureText("Delete").width + 6 * sf, 18 * sf);
+	}
+	
 
 
 
@@ -13802,14 +13942,14 @@ if (whereAt == "mainMenu") {
   
   if (inTutorial) {
   	ctx.fillStyle = "rgb(30, 80, 170)";
-	ctx.fillRect(10 * sf, 10 * sf, 80 * sf, 40 * sf);
+	ctx.fillRect(200 * sf, 10 * sf, 80 * sf, 40 * sf);
 	ctx.fillStyle = "rgb(0, 0, 0)";
 	ctx.font = (20 * sf) + "px Courier New";
 	ctx.textAlign = "center";
-	ctx.fillText("Back", 50 * sf, 35 * sf);
+	ctx.fillText("Back", 240 * sf, 35 * sf);
 	
 	ctx.lineWidth = 2 * sf;
-	if (mouseInside(10 * sf, 10 * sf, 80 * sf, 40 * sf)) {
+	if (mouseInside(200 * sf, 10 * sf, 80 * sf, 40 * sf)) {
 		ctx.lineWidth = 4 * sf;
 		if (md) {
 			md = false;
@@ -13817,7 +13957,7 @@ if (whereAt == "mainMenu") {
 		}
 	}
 	ctx.strokeStyle = "rgb(200, 200, 200)";
-	ctx.strokeRect(10 * sf, 10 * sf, 80 * sf, 40 * sf);
+	ctx.strokeRect(200 * sf, 10 * sf, 80 * sf, 40 * sf);
   }
   
 }
