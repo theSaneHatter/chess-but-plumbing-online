@@ -9496,6 +9496,9 @@ var scan = function() {
                     if (md) {
                       md = false;
                       isSelling = true;
+					  if (isMultiplayer) {
+					  	send_action("sellResource", {x: target.x, y: target.y, index: g});
+					  }
                       target.inventory.splice(ind, 1);
                     }
                   }
@@ -13453,6 +13456,12 @@ var handleAction = function(action) {
 			userPlayer = action.data;
 			if (userPlayer == 1) {
 				initialize();
+			}
+		} else if (action.type === "sellResource") {
+			var d = action.data;
+			var p = getCoordsOnPlatform(d.x, d.y);
+			if (p) {
+				p.platform.grid[p.x - 1][p.y - 1].inventory.splice(d.index, 1);
 			}
 		}
 	}
