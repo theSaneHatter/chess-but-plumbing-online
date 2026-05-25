@@ -1130,6 +1130,9 @@ var piece = function(x, y, type, variant, direction, player, level) {
     
     //resets position based values for if they are moved or rotated
     this.flashValues = function() {
+		this.sblocks = [];
+		this.eblock = 0;
+		this.priorityInput == 0;
     	if (this.variant == 1) {
     	if (this.direction == "up") {
   			this.config = [0, 1, 0, 2]
@@ -8357,6 +8360,117 @@ var initialize = function() {
 		
 		p2.shopPool = ["pipe", "chest", "generator", "harvester", "chipper", "drill s", "smelter", "jumper", "appraiser", "mosquito", "alpha ray", "piercer", "drill m", "artillery", "cannon", "devastator", "firing array bp", "passive healer", "alloy healer", "woodcutter", "polluter"];
   		p2.scrap = 9999;
+	} else {
+		p1 = {
+  items: [{item: "pipe", amount: 3}, {item: "generator", amount: 1}],
+  t1pool: {eco: ["drill s", "smelter", "appraiser", "woodcutter"], weapon: ["mosquito", "alpha ray", "piercer"]},
+  t2pool: {eco: ["drill m"], weapon: ["artillery", "cannon", "devastator"]},
+  abilities: [],
+  scrap: 40,
+  tilemap: {
+    pipe: {
+      time: [
+        [1, 1, 1, 1, 0, 0, 0, 0], 
+        [1, 1, 1, 1, 0, 0, 0, 0], 
+        [1, 1, 1, 1, 0, 0, 0, 0], 
+        [1, 1, 1, 1, 0, 0, 0, 0], 
+        [1, 1, 1, 1, 0, 0, 0, 0], 
+        [1, 1, 1, 1, 0, 0, 0, 0], 
+        [1, 1, 1, 1, 0, 0, 0, 0], 
+        [1, 1, 1, 1, 0, 0, 0, 0]
+      ],
+      cost: [
+        [12, 10, 5, 2, 0, 0, 0, 0], 
+        [12, 10, 5, 2, 0, 0, 0, 0], 
+        [12, 10, 5, 2, 0, 0, 0, 0], 
+        [12, 10, 5, 2, 0, 0, 0, 0], 
+        [12, 10, 5, 2, 0, 0, 0, 0], 
+        [12, 10, 5, 2, 0, 0, 0, 0], 
+        [12, 10, 5, 2, 0, 0, 0, 0], 
+        [12, 10, 5, 2, 0, 0, 0, 0]
+      ]
+    },
+    production: {
+      time: [
+        [2, 2, 1, 1, 1, 0, 0, 0], 
+        [2, 2, 1, 1, 1, 0, 0, 0], 
+        [2, 2, 1, 1, 1, 0, 0, 0], 
+        [2, 2, 1, 1, 1, 0, 0, 0], 
+        [2, 2, 1, 1, 1, 0, 0, 0], 
+        [2, 2, 1, 1, 1, 0, 0, 0], 
+        [2, 2, 1, 1, 1, 0, 0, 0], 
+        [2, 2, 1, 1, 1, 0, 0, 0]
+      ],
+      cost: [
+        [20, 16, 10, 8, 5, 0, 0, 0], 
+        [20, 16, 10, 8, 5, 0, 0, 0],
+        [20, 16, 10, 8, 5, 0, 0, 0],
+        [20, 16, 10, 8, 5, 0, 0, 0],
+        [20, 16, 10, 8, 5, 0, 0, 0],
+        [20, 16, 10, 8, 5, 0, 0, 0],
+        [20, 16, 10, 8, 5, 0, 0, 0],
+        [20, 16, 10, 8, 5, 0, 0, 0],
+      ]
+    }
+  },
+  shopPool: ["pipe", "chest", "generator", "harvester", "chipper"],
+  rotationsLeft: 2
+};
+	p2 = {
+  items: [{item: "pipe", amount: 3}, {item: "generator", amount: 1}],
+  t1pool: {eco: ["drill s", "smelter", "appraiser", "woodcutter"], weapon: ["mosquito", "alpha ray", "piercer"]},
+  t2pool: {eco: ["drill m"], weapon: ["artillery", "cannon", "devastator"]},
+  abilities: [],
+  scrap: 20,
+  tilemap: {
+    pipe: {
+      time: [
+        [0, 0, 0, 0, 1, 1, 1, 1], 
+        [0, 0, 0, 0, 1, 1, 1, 1], 
+        [0, 0, 0, 0, 1, 1, 1, 1], 
+        [0, 0, 0, 0, 1, 1, 1, 1], 
+        [0, 0, 0, 0, 1, 1, 1, 1], 
+        [0, 0, 0, 0, 1, 1, 1, 1], 
+        [0, 0, 0, 0, 1, 1, 1, 1], 
+        [0, 0, 0, 0, 1, 1, 1, 1], 
+      ],
+      cost: [
+        [0, 0, 0, 0, 2, 5, 10, 12], 
+        [0, 0, 0, 0, 2, 5, 10, 12],
+        [0, 0, 0, 0, 2, 5, 10, 12],
+        [0, 0, 0, 0, 2, 5, 10, 12],
+        [0, 0, 0, 0, 2, 5, 10, 12],
+        [0, 0, 0, 0, 2, 5, 10, 12],
+        [0, 0, 0, 0, 2, 5, 10, 12],
+        [0, 0, 0, 0, 2, 5, 10, 12],
+      ]
+    },
+    production: {
+      time: [
+        [0, 0, 0, 1, 1, 1, 2, 2], 
+        [0, 0, 0, 1, 1, 1, 2, 2], 
+        [0, 0, 0, 1, 1, 1, 2, 2], 
+        [0, 0, 0, 1, 1, 1, 2, 2], 
+        [0, 0, 0, 1, 1, 1, 2, 2], 
+        [0, 0, 0, 1, 1, 1, 2, 2], 
+        [0, 0, 0, 1, 1, 1, 2, 2], 
+        [0, 0, 0, 1, 1, 1, 2, 2], 
+      ],
+      cost: [
+        [0, 0, 0, 5, 8, 10, 16, 20], 
+        [0, 0, 0, 5, 8, 10, 16, 20], 
+        [0, 0, 0, 5, 8, 10, 16, 20], 
+        [0, 0, 0, 5, 8, 10, 16, 20], 
+        [0, 0, 0, 5, 8, 10, 16, 20], 
+        [0, 0, 0, 5, 8, 10, 16, 20], 
+        [0, 0, 0, 5, 8, 10, 16, 20], 
+        [0, 0, 0, 5, 8, 10, 16, 20], 
+      ]
+    }
+  },
+  shopPool: ["pipe", "chest", "generator", "harvester", "chipper"],
+  rotationsLeft: 2
+};
 	}
   var base = new platform(8, 3, 8, 8, "main")
   var grid = base.grid
@@ -12229,6 +12343,32 @@ var tutoUi = function() {
   }
   ctx.strokeRect(currentTips[currentTip].x * sf, currentTips[currentTip].y * sf, currentTips[currentTip].w * sf, (text.length * 20 + 10) * sf);
 
+  ctx.fillStyle = "rgb(190, 150, 40)";
+  ctx.fillRect(currentTips[currentTip].x * sf, (currentTips[currentTip].y - 35) * sf, 30 * sf, 30 * sf);
+  ctx.fillStyle = "rgb(0, 0, 0)";
+  ctx.beginPath();
+  ctx.moveTo((currentTips[currentTip].x + 5) * sf, (currentTips[currentTip].y - 20) * sf);
+  ctx.lineTo((currentTips[currentTip].x + 12) * sf, (currentTips[currentTip].y - 27) * sf);
+  ctx.lineTo((currentTips[currentTip].x + 12) * sf, (currentTips[currentTip].y - 23) * sf);
+  ctx.lineTo((currentTips[currentTip].x + 25) * sf, (currentTips[currentTip].y - 23) * sf);
+  ctx.lineTo((currentTips[currentTip].x + 25) * sf, (currentTips[currentTip].y - 17) * sf);
+  ctx.lineTo((currentTips[currentTip].x + 12) * sf, (currentTips[currentTip].y - 17) * sf);
+  ctx.lineTo((currentTips[currentTip].x + 12) * sf, (currentTips[currentTip].y - 13) * sf);
+  ctx.fill();
+
+  ctx.strokeStyle = "rgb(0, 0, 0)";
+  ctx.lineWidth = 1 * sf;
+  if (mouseInside(currentTips[currentTip].x * sf, (currentTips[currentTip].y - 35) * sf, 30 * sf, 30 * sf)) {
+    ctx.lineWidth = 2.5 * sf;
+    if (md) {
+      md = false;
+      if (currentTip > 0) {
+        currentTip --;
+      }
+    }
+  }
+  ctx.strokeRect(currentTips[currentTip].x * sf, (currentTips[currentTip].y - 35) * sf, 30 * sf, 30 * sf);
+
   ctx.fillStyle = "rgb(0, 0, 0)";
   ctx.textAlign = "left";
   for(var i = 0; i < text.length; i++) {
@@ -12254,7 +12394,15 @@ var tutos = [
 {type: "pipe", tutos: [{name: "starting off"}, {name: "more advanced tricks"}]}, 
 {type: "generator", tutos: [{name: "the generator 101"}, {name: "integration (advanced)"}]}, 
 {type: "harvester", tutos: [{name: "about the harvester"}]}, 
-{type: "chipper", tutos: [{name: "the chipper 101"}]}];
+{type: "chipper", tutos: [{name: "the chipper 101"}]},
+{type: "jumper", tutos: [{name: "the jumper"}]},
+{type: "polluter", tutos: [{name: "the polluter"}]},
+{type: "drill s", tutos: [{name: "the drill s"}]},
+{type: "appraiser", tutos: [{name: "the appraiser"}]},
+{type: "woodcutter", tutos: [{name: "the woodcutter"}, {name: "advanced woodcutter shenanigans"}]},
+{type: "smelter", tutos: [{name: "the smelter"}]},
+{type: "piercer", tutos: [{name: "the piercer"}]},
+{type: "alpha ray", tutos: [{name: "the alpha ray"}]}];
 
 var inTutorial = false;
 
@@ -12386,6 +12534,241 @@ var beginTuto = function(name) {
 	  {x: 200, y: 300, w: 230, text: "Pew! Now, click on the opponent\'s base indicator, and see the damage you did.", indicator: {x: 273, y: 71, w: 32, h: 35, on: true}},
 	  {x: 200, y: 300, w: 230, text: "Each base starts with 5 health, by the way, and hitting any part of a base will damage it.", indicator: {x: 273, y: 71, w: 32, h: 35, on: true}},
 	  {x: 200, y: 300, w: 230, text: "This concludes the tutorial, see you in the next one!", indicator: {x: 273, y: 71, w: 32, h: 35, on: true}}]);
+  } else if (name == "the jumper") {
+    beginTutorialLevel(8, 8,
+	  [{item: "generator", amount: 5}, {item: "harvester", amount: 3}, {item: "jumper", amount: 2}, {item: "pipe", amount: 1}, {item: "chipper", amount: 1}],
+	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
+    {x: 8, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"},
+    {x: 6, y: 5, type: "tree", variant: 0, direction: "up", player: "resource"}], 
+	  [],
+	  [{x: 10, y: 100, w: 180, text: "Welcome to the jumper tutorial! Click me to progress."},
+	  {x: 160, y: 250, w: 220, text: "Today, we\'re gonna learn about one of the most important pieces for routing, that being the jumper."},
+	  {x: 160, y: 250, w: 140, text: "First, let\'s try to mine from the gold. Place a harvester here.", indicator: {x: 373, y: 197, w: 31, h: 31, on: true}},
+	  {x: 160, y: 280, w: 250, text: "Next, let\'s place a generator here. Remember to make it auto-output to the harvester.", indicator: {x: 373, y: 220, w: 31, h: 33, on: true}},
+	  {x: 160, y: 280, w: 150, text: "But wait, how are we gonna get the resources with only 1 pipe??"},
+	  {x: 160, y: 280, w: 250, text: "I\'ll teach you! First, place a jumper here, facing left.", indicator: {x: 348, y: 198, w: 30, h: 30, on: true}},
+    {x: 160, y: 280, w: 250, text: "Next, place one here, facing down.", indicator: {x: 297, y: 197, w: 31, h: 32, on: true}},
+    {x: 160, y: 280, w: 250, text: "Finally, make the harvester auto output into the rightmost jumper (hint: press shift)."},
+	  {x: 40, y: 290, w: 300, text: "When the jumper is sequenced, it will try to put the item inside of itself 2 spaces ahead. In this cause, you would use them to transfer the gold to the base."},
+    {x: 40, y: 290, w: 300, text: "Go to sequencing (press Z!), and go in this order: generator, harvester, left-facing jumper, down-facing jumper."},
+    {x: 40, y: 290, w: 300, text: "Now, check your base. Hopefully it worked :D. If it didn't, maybe try again..?"},
+    {x: 40, y: 290, w: 300, text: "Fun fact, you can actually use jumpers more than once per turn!"},
+    {x: 40, y: 290, w: 300, text: "Let's try to use that feature here. First, start by putting a harvester here with a generator adjacent to it. Remember to auto out!", indicator: {x: 323, y: 197, w: 31, h: 31, on: true}},
+    {x: 40, y: 290, w: 300, text: "Now, let's make the harvester output into either jumper, and sequence it (press Z!) to make it go to the base."},
+    {x: 40, y: 290, w: 300, text: "Woah, that was crazy! let's use them for one last thing. First, put a chipper here, facing up.", indicator: {x: 296, y: 145, w: 34, h: 34, on: true}},
+    {x: 40, y: 290, w: 300, text: "Next, let's put a generator here and make it output into the jumper.", indicator: {x: 297, y: 222, w: 31, h: 31, on: true}},
+    {x: 40, y: 290, w: 300, text: "Now, put another generator here and make it output as well. (press shift!)", indicator: {x: 272, y: 198, w: 31, h: 31, on: true}},
+    {x: 40, y: 290, w: 300, text: "Next, let's put a tool I haven't showed you yet to use. First, close out of this menu (press q!)"},
+    {x: 40, y: 290, w: 300, text: "Then, select this button right here (or press A!)", indicator: {x: 357, y: 417, w: 37, h: 37, on: true}},
+    {x: 40, y: 290, w: 300, text: "In this menu (the rotate menu), you can rotate pieces and change their variant. You can do this to 2 pieces per turn."},
+    {x: 40, y: 290, w: 300, text: "Select the leftmost jumper (here!), and select rotate piece. Then, rotate it facing up with the big spinning button.", indicator: {x: 296, y: 196, w: 33, h: 34, on: true}},
+    {x: 40, y: 290, w: 300, text: "Now you can sequence! (press Z). Since you can't activate the same piece twice here, only sequence one generator and the jumper."},
+    {x: 40, y: 290, w: 300, text: "Once you did that, now you can go back and sequence the other generator, the jumper (again), and the chipper (in that order)."},
+    {x: 40, y: 290, w: 300, text: "If you want, you can also make the jumper face down again (pieces you select for rotating reset every turn)"},
+    {x: 40, y: 290, w: 300, text: "You can also shoot the chipper if you want the satisfaction, but that's the end of the turorial!"}]);
+  } else if (name == "the polluter") {
+    beginTutorialLevel(8, 8,
+    [{item: "polluter", amount: 1}, {item: "generator", amount: 2}, {item: "harvester", amount: 2}, {item: "pipe", amount: 3}, {item: "chipper", amount: 1}],
+	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
+    {x: 8, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"},
+    {x: 1, y: 4, type: "gold", variant: 0, direction: "up", player: "resource"},
+    {x: 5, y: 6, type: "tree", variant: 0, direction: "up", player: "resource"},
+    {x: 3, y: 6, type: "tree", variant: 0, direction: "up", player: "resource"}], 
+	  [],
+	  [{x: 100, y: 300, w: 180, text: "Welcome to the polluter tutorial. Click me to progress!"},
+    {x: 100, y: 300, w: 180, text: "This is gonna be one of the more complicated tutorials, so bear with me."},
+    {x: 100, y: 300, w: 300, text: "First, let's place the polluter itself right here, with the arrow facing up.", indicator: {x: 271, y: 196, w: 32, h: 58, on: true}},
+    {x: 100, y: 300, w: 350, text: "Basically, the polluter's ability turns 2 wood into 4 energy. However, it's a little more complicated than that."},
+    {x: 200, y: 300, w: 250, text: "To use its ability, you need at least 2 wood in this part of it.", indicator: {x: 272, y: 222, w: 31, h: 32, on: true}},
+    {x: 200, y: 260, w: 280, text: "When the input piece is sequenced, this part fills its inventory (with a size of 4) with energy items.", indicator: {x: 270, y: 195, w: 36, h: 35, on: true}},
+    {x: 200, y: 260, w: 280, text: "Finally, the piece with the energy can route it to any of the surrounding pieces in this range.", indicator: {x: 246, y: 172, w: 84, h: 84, on: true}},
+    {x: 10, y: 275, w: 420, text: "Now, I'm gonna show you how to actually make that happen! First, place 2 harvesters adjacent to the polluter's input tile to harvest the trees, and make them auto out into the polluter."},
+    {x: 130, y: 305, w: 300, text: "Next, place 2 generators to power both of the harvesters. Remember to auto out!"},
+    {x: 130, y: 305, w: 300, text: "Now, sequence both harvester-generator setups and then sequence the input portion of the polluter."},
+    {x: 130, y: 305, w: 300, text: "Now, enter the scan menu. You should be able to see the energy inside the polluter output part."},
+    {x: 50, y: 305, w: 400, text: "Now that we have all this energy, let's actually use it! First, we can place a chipper here to use 2 out of the 4 energy we made.", indicator: {x: 272, y: 172, w: 30, h: 31, on: true}},
+    {x: 50, y: 305, w: 320, text: "Then, go back to the scan menu and click on the output part of the polluter.", indicator: {x: 272, y: 197, w: 30, h: 31, on: true}},
+    {x: 50, y: 305, w: 320, text: "Next, click on the routing button here to open the routing menu (here!).", indicator: {x: 11, y: 168, w: 71, h: 21, on: true}},
+    {x: 150, y: 285, w: 320, text: "In this menu, you can choose the output locations for your energy. Start by clicking on the output tile highlighted yellow.", indicator: {x: 11, y: 168, w: 71, h: 21, on: true}},
+    {x: 150, y: 285, w: 220, text: "Then, select one of the harvesters that are highlighted green."},
+    {x: 50, y: 285, w: 380, text: "Boom! That's routing! In the main menu for it, you can also see the routes you already have as well as cancel them. They also reset every time you route."},
+    {x: 150, y: 285, w: 260, text: "Next, send an energy to the other harvester, and then send 2 to the chipper up top."},
+    {x: 130, y: 285, w: 300, text: "Finally, to make all this happen, just sequence the output tile of the polluter, and then the chipper to convert the energy."},
+    {x: 130, y: 285, w: 300, text: "Now, the harvesters have energy for next turn, allowing this process to continue without the generators."},
+    {x: 130, y: 285, w: 300, text: "For this transition, I'm gonna show you a valuable trick: repackaging! First, click the delete button (here!)", indicator: {x: 319, y: 417, w: 32, h: 34, on: true}},
+    {x: 130, y: 285, w: 300, text: "Next, click on one of the generators and press repackage, or press R."},
+    {x: 130, y: 285, w: 300, text: "Repackaging a piece removes it after the end of your turn, returning it to your place menu inventory the next turn."},
+    {x: 130, y: 285, w: 300, text: "For the moment, there is no limit to how many pieces you can repackage in one turn. Go ahead and repackage the other generator."},
+    {x: 130, y: 285, w: 300, text: "Now, you can mess around if you want, but this concludes the tutorial. Good job!"}])
+  } else if (name == "the drill s") {
+    beginTutorialLevel(8, 8,
+    [{item: "drill s", amount: 1}, {item: "generator", amount: 1}, {item: "pipe", amount: 3}],
+	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
+    {x: 8, y: 4, type: "gold", variant: 0, direction: "up", player: "resource"},
+    {x: 1, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"},
+    {x: 1, y: 4, type: "rock", variant: 0, direction: "up", player: "resource"},
+    {x: 3, y: 6, type: "tree", variant: 0, direction: "up", player: "resource"}], 
+	  [],
+	  [{x: 100, y: 300, w: 180, text: "Welcome to the drill s tutorial. Click me to progress!"},
+    {x: 100, y: 300, w: 330, text: "The drill s (s indicating small) is a powerful early game economy piece. It uses 1 energy to create 1 stone, but on its 2nd, 5th, 9th, etc. turns it creates gold instead."},
+    {x: 100, y: 300, w: 300, text: "The advantage of the drill is that it does not require a resource to obtain items from, instead mining from the board itself."},
+	{x: 100, y: 300, w: 300, text: "First, let's start by placing a drill here. (orientation does not matter)", indicator: {x: 346, y: 221, w: 32, h: 58, on: true}},
+	{x: 100, y: 300, w: 150, text: "Next, connect it to the base using a pipe."},
+	{x: 60, y: 300, w: 400, text: "Finally, add a generator somewhere adjacent to it, and make sure to auto output into the drill. The components of the drill s all share an inventory."},
+	  {x: 100, y: 300, w: 300, text: "Now, we can sequence it (press Z). For this piece, the sequence order is the same as for a generator-harvester system."},
+	  {x: 100, y: 300, w: 300, text: "Once you've sequenced it, open the scan menu (press shift) and select the spiral component of the drill s."},
+	  {x: 100, y: 300, w: 300, text: "Here, you can see what it's next resource will be, which in this case is gold.", indicator: {x: 11, y: 128, w: 117, h: 20, on: true}},
+	  {x: 100, y: 300, w: 300, text: "Anyways, that's all for this tutorial. See you in the next one!"}]);
+  } else if (name == "the appraiser") {
+  	beginTutorialLevel(8, 8,
+    [{item: "appraiser", amount: 2}, {item: "harvester", amount: 1}, {item: "generator", amount: 1}, {item: "pipe", amount: 6}],
+	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
+    {x: 8, y: 4, type: "gold", variant: 0, direction: "up", player: "resource"},
+    {x: 1, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"},], 
+	  [],
+	  [{x: 100, y: 300, w: 180, text: "Welcome to the appraiser tutorial. Click me to progress!"},
+    {x: 100, y: 300, w: 330, text: "The appraiser is a cool economy piece, which allows you to get scrap from items without consuming them."},
+    {x: 50, y: 300, w: 410, text: "When sequenced, if there is an item inside, it will give a portion of its value in scrap, leaving the item in its inventory. Higher value items give more scrap."},
+	{x: 100, y: 300, w: 300, text: "First, place a harvester here, facing the gold.", indicator: {x: 196, y: 197, w: 33, h: 33, on: true}},
+	{x: 100, y: 300, w: 300, text: "Next, put a generator below it. Then, make them auto-out into each other.", indicator: {x: 197, y: 221, w: 31, h: 32, on: true}},
+	{x: 60, y: 300, w: 400, text: "Then, make the gold route into the base using pipes (remember R and T!)"},
+	  {x: 100, y: 300, w: 300, text: "Next, sequence it so that the gold goes into the base."},
+	  {x: 100, y: 300, w: 300, text: "Now, let's use those appraisers. First, place one right here, and put a pipe leading from the base into the appraiser.", indicator: {x: 347, y: 247, w: 31, h: 31, on: true}},
+	  {x: 100, y: 300, w: 300, text: "Next, sequence the pipe, then the appraiser. You can see the resource inside the appraiser :D"},
+	  {x: 100, y: 300, w: 300, text: "That should have given you 17 scrap, since there was 1 gold in the appraiser."},
+	  {x: 100, y: 300, w: 300, text: "By the way, you can chain your appraisers into each other. My challenge for you is to chain 2 appraisers together here."},
+	  {x: 100, y: 300, w: 300, text: "Anyways, that's the end of this tutorial. See you later!"}]);
+  } else if (name == "the woodcutter") {
+  	beginTutorialLevel(8, 8,
+    [{item: "woodcutter", amount: 1}, {item: "harvester", amount: 1}, {item: "generator", amount: 2}, {item: "pipe", amount: 2}],
+	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
+    {x: 8, y: 4, type: "gold", variant: 0, direction: "up", player: "resource"},
+    {x: 1, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"},
+	  {x: 3, y: 6, type: "tree", variant: 0, direction: "up", player: "resource"},
+	  {x: 4, y: 5, type: "rock", variant: 0, direction: "up", player: "resource"}], 
+	  [],
+	  [{x: 100, y: 300, w: 180, text: "Welcome to the woodcutter tutorial. Click me to progress!"},
+    {x: 100, y: 300, w: 330, text: "The woodcutter lets you convert energy into wood, as long as it already has a wood in its inventory."},
+    {x: 150, y: 300, w: 260, text: "First, put it down here with the saw facing up.", indicator: {x: 273, y: 195, w: 30, h: 58, on: true}},
+	{x: 50, y: 300, w: 420, text: "By the way, the woodcutter components share an inventory. When the body is sequenced, it converts all energy items into stored energy (once per turn).", indicator: {x: 274, y: 223, w: 29, h: 30, on: true}},
+	{x: 40, y: 300, w: 440, text: "When the saw is sequenced, one stored energy is consumed to do 2 damage to the tile in front (here), and make 1 wood if there are wood items already inside. The saw can be sequenced multiple times per turn.", indicator: {x: 274, y: 172, w: 28, h: 31, on: true}},
+	{x: 60, y: 300, w: 400, text: "This makes it good for destroying unwanted resource tiles (like this rock), as well as being good with things like the polluter that use wood."},
+	  {x: 100, y: 300, w: 300, text: "To get it working, place a harvester facing the tree with a generator next to it, outputting into the woodcutter."},
+	  {x: 100, y: 300, w: 300, text: "Now, put another generator to the right of the woodcutter's saw (here), outputting into it as well.", indicator: {x: 298, y: 197, w: 29, h: 32, on: true}},
+	  {x: 50, y: 300, w: 400, text: "With this setup, you can make 1 wood per turn without being limited by resource tiles! Now, connect the woodcutter to the base using a pipe."},
+	  {x: 50, y: 300, w: 400, text: "Cool! Sequencing this is a little tricky. Just make sure to have all the items inside before converting the energy and cutting the wood. Take your time!"},
+	  {x: 50, y: 300, w: 400, text: "Awesome, now you should be able to see the wood you made in your base. Remember to keep at least 1 wood inside the woodcutter so it can keep working."},
+	  {x: 100, y: 300, w: 300, text: "That's the end of this tutorial, see ya :)"}]);
+  } else if (name == "advanced woodcutter shenanigans") {
+  	beginTutorialLevel(8, 8,
+    [{item: "polluter", amount: 2}, {item: "woodcutter", amount: 1}, {item: "pipe", amount: 2}, {item: "jumper", amount: 1}],
+	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
+	  {x: 3, y: 7, type: "woodcutter body", variant: 0, direction: "up", player: 1},
+	  {x: 3, y: 6, type: "woodcutter saw", variant: 0, direction: "up", player: 1},
+    {x: 8, y: 4, type: "gold", variant: 0, direction: "up", player: "resource"},
+    {x: 1, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"}], 
+	  [{type: "item", x: 3, y: 7, value: "organic matter"},
+	  {type: "item", x: 3, y: 7, value: "energy"},
+	  {type: "item", x: 3, y: 7, value: "energy"}],
+	  [{x: 100, y: 300, w: 300, text: "Now, this tutorial is gonna get pretty crazy. The goal today is gonna be to use the woodcutter offensively."},
+    {x: 100, y: 300, w: 330, text: "This woodcutter over here already has wood and energy in it, so we're gonna make it output into a polluter.", indicator: {x: 248, y: 196, w: 31, h: 57, on: true}},
+    {x: 150, y: 300, w: 260, text: "Let's put that polluter here, and place a pipe going from the woodcutter to the polluter.", indicator: {x: 273, y: 172, w: 30, h: 55, on: true}},
+	{x: 100, y: 300, w: 300, text: "Next, put a jumper here, and a pipe going from the woodcutter to the jumper.", indicator: {x: 223, y: 197, w: 30, h: 30, on: true}},
+	  {x: 100, y: 300, w: 300, text: "This setup lets us route 2 wood from the woodcutter to the polluter per turn."},
+	  {x: 100, y: 300, w: 300, text: "Now, let's go to sequencing to convert the woodcutter's energy, cut its wood once, and route 1 piece of wood to the polluter."},
+	  {x: 100, y: 300, w: 300, text: "With the remaining energy, once again cut the wood, and use the other route you built to send that other wood to the polluter as well."},
+	  {x: 100, y: 300, w: 300, text: "Great, now we have enough wood to activate the polluter! Now (and bare with me), put a woodcutter here, facing the opponent's base.", indicator: {x: 271, y: 95, w: 32, h: 60, on: true}},
+	  {x: 50, y: 300, w: 400, text: "What we want to do is to send it enough energy to destroy the opponent's base. Normally, we would use something like pipes, but desperate times call for desperate measures..."},
+	  {x: 50, y: 300, w: 400, text: "In this instance, we are going to use another polluter in order to chain their routing abilities, bringing the energy from one to another, and then to the woodcutter."},
+	  {x: 50, y: 300, w: 400, text: "Now, let's do that! Place a polluter right here, with the smokestack facing up.", indicator: {x: 297, y: 146, w: 32, h: 57, on: true}},
+	  {x: 100, y: 300, w: 300, text: "Next, let's plan our routing. For this, first sequence the input component of our first polluter.", indicator: {x: 272, y: 194, w: 32, h: 36, on: true}},
+	  {x: 100, y: 300, w: 300, text: "Now, go to the scan menu and click on the polluter's output tile. Once you've done that, go to routing as well.", indicator: {x: 272, y: 171, w: 31, h: 34, on: true}},
+	  {x: 100, y: 300, w: 300, text: "Next, send all 4 energy from the original polluter to the new one's smokestack tile.", indicator: {x: 298, y: 147, w: 30, h: 30, on: true}},
+	  {x: 100, y: 300, w: 300, text: "Now, you're gonna want to do the same thing with the new polluter, this time sending it to the woodcutter.", indicator: {x: 272, y: 121, w: 32, h: 33, on: true}},
+	  {x: 100, y: 300, w: 300, text: "Finally, we can activate both polluters, convert the received energy, and saw the opponent's base!"},
+	  {x: 100, y: 300, w: 300, text: "Admittedly, this was all pretty overkill. Placing and deleting 3 pipes would have done the same thing for cheaper."},
+	  {x: 100, y: 300, w: 300, text: "But you gotta admit, that felt pretty cool to do c: . That's the end of the tutorial, btw."},
+	  {x: 100, y: 300, w: 300, text: "Now get out!"}]);
+  } else if (name == "the smelter") {
+  	beginTutorialLevel(8, 8,
+    [{item: "generator", amount: 2}, {item: "harvester", amount: 2}, {item: "smelter", amount: 1}, {item: "pipe", amount: 5}, {item: "jumper", amount: 2}],
+	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
+    {x: 8, y: 4, type: "gold", variant: 0, direction: "up", player: "resource"},
+    {x: 1, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"}], 
+	  [],
+	  [{x: 100, y: 300, w: 300, text: "Welcome to the smelter tutorial. Click me to progress!"},
+    {x: 50, y: 300, w: 400, text: "The smelter is the last tier 1 economy piece that I'm going to cover, with the others having been the appriaser, drill s and woodcutter."},
+    {x: 90, y: 300, w: 350, text: "Basically, the smelter converts gold into alloys, which are a more valuable item. To start, place a smelter here, with the smokestack being in the bottom right.", indicator: {x: 222, y: 197, w: 57, h: 57, on: true}},
+	{x: 100, y: 300, w: 300, text: "This is the output tile, which is where the alloys will go once the smelter is sequenced.", indicator: {x: 246, y: 222, w: 34, h: 32, on: true}},
+	  {x: 50, y: 300, w: 400, text: "You can technically use any other tile to input gold, as sequencing pulls all items from the 2 input components into the info panel component (here).", indicator: {x: 223, y: 197, w: 30, h: 31, on: true}},
+	  {x: 50, y: 300, w: 400, text: "To get it working, go ahead and place a harvester and generator over here to harvest gold and put it in the smelter. Make sure to auto-output!", indicator: {x: 197, y: 198, w: 32, h: 54, on: true}},
+	  {x: 100, y: 300, w: 300, text: "Now, sequence the generator, harvester and smelter. You should be able to see the alloy it made in the smelter's output component."},
+	  {x: 100, y: 300, w: 300, text: "Cool! If you see the alloy there, go ahead and place a pipe connecting the smelter to the base and claim your hard earned alloy."},
+	  {x: 100, y: 300, w: 300, text: "Now, if you want, you can try and use the pieces available to you to harvest the other gold and put it in the smelter."},
+	  {x: 100, y: 300, w: 300, text: "Anyways, that's all for this tutorial. See you in the next one!"}]);
+  } else if (name == "the piercer") {
+  	beginTutorialLevel(8, 8,
+    [{item: "generator", amount: 2}, {item: "piercer", amount: 1}],
+	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
+	  {x: 4, y: 4, type: "harvester", variant: 0, direction: "down", player: 2},
+	  {x: 4, y: 3, type: "generator", variant: 0, direction: "up", player: 2},
+	  {x: 4, y: 2, type: "pipe", variant: 1, direction: "up", player: 2},
+    {x: 8, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"},
+    {x: 1, y: 4, type: "gold", variant: 0, direction: "up", player: "resource"},
+	  {x: 4, y: 5, type: "tree", variant: 0, direction: "up", player: "resource"}], 
+	  [],
+	  [{x: 100, y: 300, w: 300, text: "Welcome to the piercer tutorial. Click me to progress!"},
+    {x: 60, y: 300, w: 380, text: "The piercer is a tier 1 attacking piece that uses 2 energy to deal 1 damage to all pieces in front of itelf up to 7 tiles away."},
+    {x: 120, y: 300, w: 180, text: "To start, place one right here, facing up.", indicator: {x: 273, y: 197, w: 29, h: 32, on: true}},
+	  {x: 100, y: 300, w: 300, text: "Next, place 2 generators adjacent to the piercer, with each one outputting into it."},
+	  {x: 50, y: 300, w: 400, text: "The piercer works very similarly to the chipper in that sequencing it converts energy items into stored energy, which it uses to fire."},
+	  {x: 100, y: 300, w: 300, text: "Now, go ahead and sequence the generators and the piercer, and activate the piercer."},
+	  {x: 50, y: 300, w: 400, text: "Pew! The piercer is great for situations like this where there are many pieces in a line, or when there are objects blocking the opponent's base."},
+	  {x: 150, y: 300, w: 200, text: "Anyways, that concludes this tutorial. See you!"}]);
+  } else if (name == "the alpha ray") {
+  	beginTutorialLevel(8, 8,
+    [{item: "generator", amount: 2}, {item: "alpha ray", amount: 1}],
+	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
+    {x: 8, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"},
+    {x: 1, y: 4, type: "gold", variant: 0, direction: "up", player: "resource"},
+	  {x: 4, y: 5, type: "tree", variant: 0, direction: "up", player: "resource"},
+	  {x: 5, y: 5, type: "rock", variant: 0, direction: "up", player: "resource"}], 
+	  [],
+	  [{x: 100, y: 300, w: 300, text: "Welcome to the alpha ray tutorial. Click me to progress!"},
+    {x: 60, y: 300, w: 380, text: "The alpha ray"},
+    {x: 120, y: 300, w: 180, text: "To start, place one right here, facing up.", indicator: {x: 273, y: 197, w: 29, h: 32, on: true}},
+	  {x: 100, y: 300, w: 300, text: "Next, place 2 generators adjacent to the piercer, with each one outputting into it."},
+	  {x: 50, y: 300, w: 400, text: "The piercer works very similarly to the chipper in that sequencing it converts energy items into stored energy, which it uses to fire."},
+	  {x: 100, y: 300, w: 300, text: "Now, go ahead and sequence the generators and the piercer, and activate the piercer."},
+	  {x: 50, y: 300, w: 400, text: "Pew! The piercer is great for situations like this where there are many pieces in a line, or when there are objects blocking the opponent's base."},
+	  {x: 150, y: 300, w: 200, text: "Anyways, that concludes this tutorial. See you!"}]);
   }
 }
 
@@ -12571,6 +12954,7 @@ var tutorial = function() {
 			md = false;
 			if (tutoDepth == 0) {
 				queueTransition(90, "mainMenu");
+				inTutorial = false;
 			} else {
 				tutoDepth --;
 			}
@@ -13870,7 +14254,8 @@ if (whereAt == "mainMenu") {
 	if (mouseInside(320 * sf, 420 * sf, 30 * sf, 30 * sf)) {
     	ctx.fillStyle = "rgb(200, 210, 130)";
 		ctx.font = (15 * sf) + "px Courier New";
-		ctx.fillRect(335 * sf - (ctx.measureText("Delete").width + 6 * sf) * 0.5, 395 * sf, ctx.measureText("Delete").width + 6 * sf, 18 * sf);
+		ctx.fillRect(335 * sf - (ctx.measureText("Delete").width + 6 * sf) * 0.5, 395 * sf, ctx.measureText("Delete").width 
++ 6 * sf, 18 * sf);
 		ctx.fillStyle = "rgb(0, 0, 0)";
 		ctx.textAlign = "center";
 		ctx.fillText("Delete", 335 * sf, 408 * sf);
