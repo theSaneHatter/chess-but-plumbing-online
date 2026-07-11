@@ -589,22 +589,24 @@ platform.prototype.render = function() {
 
 var accessPoint = function(x, y, level) {
   var result = null;
-  if (level) {
-    for (var i = 0; i < platforms.length; i++) {
-      if (platforms[i].x < x && platforms[i].x + platforms[i].w >= x && platforms[i].y < y && platforms[i].y + platforms[i].h >= y && level == platforms[i].level) {
-        var ox = x - platforms[i].x;
-        var oy = y - platforms[i].y;
-        result = platforms[i].grid[ox - 1][oy - 1]
-      }
-    }
-  } else {
-    for (var i = 0; i < platforms.length; i++) {
-      if (platforms[i].x < x && platforms[i].x + platforms[i].w >= x && platforms[i].y < y && platforms[i].y + platforms[i].h >= y) {
-		  var ox = x - platforms[i].x;
-        var oy = y - platforms[i].y;
-        result = platforms[i].grid[ox - 1][oy - 1]
-      }
-    }
+  if (Math.round(x) == x && Math.round(y) == y) {
+	  if (level) {
+	    for (var i = 0; i < platforms.length; i++) {
+	      if (platforms[i].x < x && platforms[i].x + platforms[i].w >= x && platforms[i].y < y && platforms[i].y + platforms[i].h >= y && level == platforms[i].level && !platforms[i].anim) {
+	        var ox = x - platforms[i].x;
+	        var oy = y - platforms[i].y;
+	        result = platforms[i].grid[ox - 1][oy - 1];
+	      }
+	    }
+	  } else {
+	    for (var i = 0; i < platforms.length; i++) {
+	      if (platforms[i].x < x && platforms[i].x + platforms[i].w >= x && platforms[i].y < y && platforms[i].y + platforms[i].h >= y && !platforms[i].anim) {
+			  var ox = x - platforms[i].x;
+	        var oy = y - platforms[i].y;
+	        result = platforms[i].grid[ox - 1][oy - 1];
+	      }
+	    }
+	  }
   }
   return(result)
 };
@@ -686,7 +688,7 @@ var particle = function(x, y, size, time, properties) {
   this.time = time;
   this.properties = properties;
 
-
+  this.end = "none";
 
 
   if (this.properties.color) {
@@ -707,7 +709,13 @@ var particle = function(x, y, size, time, properties) {
   if (this.properties.text) {
     this.text = this.properties.text;
   }
-
+  if (this.properties.end) {
+  	this.end = this.properties.end;
+  }
+  
+  if (this.end == "shrink") {
+  	this.originalSize = size;
+  }
 
 
 
@@ -726,6 +734,14 @@ particle.prototype.lol = function() {
     this.x += this.mx;
     this.y += this.my;
   }
+  
+  if (this.end == "shrink") {
+  	this.size = this.originalSize * (1 - (this.t / this.time));
+	if (this.size < 0) {
+		this.size = 0;
+	}
+  }
+  
   if (this.shape) {
     if (this.shape == "circle") {
       ctx.fillStyle = this.color;
@@ -773,6 +789,9 @@ var piece = function(x, y, type, variant, direction, player, level) {
   this.demolish = function() {
     this.die();
   };
+  
+  this.hasDamageModifier = false;
+  this.modifyDamage;
 
 
 
@@ -788,7 +807,10 @@ var piece = function(x, y, type, variant, direction, player, level) {
 
 
   this.pushItem = function(item) {
-    if (this.inventory) {
+    if (this.hasCompositeInventory) {
+		return this.compositeInventoryPush(item);
+	}
+	if (this.inventory) {
       if (this.inventory.length < this.inventorySize) {
         this.inventory.push(item);
         return true;
@@ -808,7 +830,7 @@ var piece = function(x, y, type, variant, direction, player, level) {
   if (this.type == "devastator") {
   	this.energy = 0;
     this.inventory = [];
-    this.inventorySize = 3;
+    this.inventorySize = 5;
     this.hasEot = true;
     this.hasAction = true;
     this.drawingAction = false;
@@ -949,6 +971,7 @@ var piece = function(x, y, type, variant, direction, player, level) {
 
     this.hasDoneEot = false;
     this.eot = function() {
+		this.hasDoneEot = true;
       var nonEnergy = 0;
       for (var dw = 0; dw < this.inventory.length; dw ++) {
         if (this.inventory[dw] != "energy") {
@@ -1536,9 +1559,9 @@ var piece = function(x, y, type, variant, direction, player, level) {
       ctx.lineTo((x + 15.66) * sf, (y + 22) * sf);
       ctx.stroke();
     }
-  } else if (this.type == "p1 base info") {
+  } else if (this.type == "p1 base") {
     this.inventory = [];
-    this.inventorySize = 2;
+    this.inventorySize = 5;
     this.isComposite = true;
     this.composite = [];
     this.isPrimaryPart = true;
@@ -1546,17 +1569,9 @@ var piece = function(x, y, type, variant, direction, player, level) {
     this.hasCompositeInventory = true;
     this.hasCompositeHealth = true;
     this.isBase = true;
+	this.hasSell = true;
+	
 
-    this.pushItem = function(item) {
-    if (this.composite[0]) {
-      if (this.composite[0].inventory.length < this.composite[0].inventorySize) {
-        this.composite[0].inventory.push(item);
-        return true;
-      }
-    } else {
-      return false;
-    }
-  }
 
     this.compositeTakeDamage = function(dmg) {
       this.health -= dmg;
@@ -1566,20 +1581,12 @@ var piece = function(x, y, type, variant, direction, player, level) {
     };
     //Mark: hehe done :3
     this.returnInventory = function() {
-      if (this.composite.length > 0) {
-        return(this.composite[0].inventory);
-      } else {
-        return(this.inventory);
-      }
+      return(this.inventory);
     };
     this.compositeSiphon = function() {
-      if (this.composite.length > 0) {
-        if (this.composite[0].inventory.length > 0) {
-          var t = this.composite[0].inventory.pop();
-          console.log(t);
-          return(t);
-        }
-      }
+      if (this.inventory.length > 0) {
+	  	return(this.inventory.pop());
+	  }
       return(false);
     };
     this.compositeDeath = function() {
@@ -1591,17 +1598,11 @@ var piece = function(x, y, type, variant, direction, player, level) {
       t.platform.grid[t.x - 1][t.y - 1] = 0;
     };
     this.compositeInventoryPush = function(input) {
-      if (this.composite.length > 0) {
-        console.log("m1")
-        if (this.composite[0].inventory.length < this.composite[0].inventorySize) {
-          console.log("m2")
-          this.composite[0].inventory.push(input);
-          return(true)
-        }
-      } else {
-        console.log("fcomposite not found")
-      }
-      return(false)
+      if (this.inventory.length < this.inventorySize) {
+	  	this.inventory.push(input);
+		return(true);
+	  }
+      return(false);
     };
     this.draw = function(x, y) {
       ctx.fillStyle = "rgb(200, 30, 50)";
@@ -1643,6 +1644,14 @@ var piece = function(x, y, type, variant, direction, player, level) {
         }
       }
       if (turn >= 7) {
+		  if (this.composite.length == 0) {
+        var index = accessPoint(this.x - 3, this.y, this.level);
+        if (index) {
+          if (index.type == "p1 base storage") {
+            this.composite.push(index);
+          }
+        }
+      }
         if (this.composite.length < 5 && platforms.length > 0) {
           for(var gong = 0; gong < platforms[0].grid.length; gong ++) {
             for(var bong = 0; bong < platforms[0].grid[gong].length; bong ++) {
@@ -1664,30 +1673,17 @@ var piece = function(x, y, type, variant, direction, player, level) {
     this.isPrimaryPart = false;
     this.hasCompositeInventory = true;
     this.hasCompositeHealth = true;
-    this.hasSell = true;
     this.isBase = true;
-
-    this.pushItem = function(item) {
-      if (this.inventory) {
-        if (this.inventory.length < this.inventorySize) {
-          this.inventory.push(item);
-          return true;
-        }
-      }
-      return false;
-    }
-
+	
+	this.isPointer = true;
+	this.pointer = 0;
+	  
     this.compositeTakeDamage = function(dmg) {
-      if (this.composite.length > 0) {
-        this.composite[0].health -= dmg;
-        if (this.composite[0].health <= 0) {
-          this.composite[0].compositeDeath();
-        }
-      }
+      this.pointer.health -= dmg;
+	  if (this.pointer.health <= 0) {
+	  	this.pointer.die();
+	  }
     };
-
-
-
 
     this.compositeDeath = function() {
       for(var gong = 0; gong < this.composite.length; gong ++) {
@@ -1698,46 +1694,47 @@ var piece = function(x, y, type, variant, direction, player, level) {
       t.platform.grid[t.x - 1][t.y - 1] = 0;
     };
 
-
-
-
     this.compositeInventoryPush = function(input) {
-      if (this.inventory.length < this.inventorySize) {
-        this.inventory.push(input);
-        return(true);
-      } else {
-        return(false);
-      }
+      if (this.pointer) {
+	  	return(this.pointer.compositeInventoryPush(input));
+	  }
+	  return false;
     };
+	
     this.returnInventory = function() {
-      return(this.inventory);
+      if (this.pointer) {
+	  	return(this.pointer.inventory);
+	  }
+	  return false;
     };
+	
     this.compositeSiphon = function() {
-      if (this.inventory.length > 0) {
-        return(this.inventory.pop());
-      } else {
-        return(false);
-      }
+     	if (this.pointer) {
+			return(this.pointer.compositeSiphon());
+		}
+		return false;
     };
-    if (this.composite.length == 0) {
-      var index = accessPoint(this.x + 1, this.y, this.level);
-      if (index) {
-        if (index.type == "p1 base info") {
-          this.composite.push(index);
-        }
-      }
-    }
+	
     this.draw = function(x, y) {
       if (this.composite.length == 0) {
         var index = accessPoint(this.x + 1, this.y, this.level);
         if (index) {
-          if (index.type == "p1 base info") {
+          if (index.type == "p1 base") {
             this.composite.push(index);
+			this.pointer = index;
           }
         }
       }
       if (turn >= 7) {
+		  
         if (this.composite.length < 5 && platforms.length > 0) {
+			var index = accessPoint(this.x + 3, this.y, this.level);
+        if (index) {
+          if (index.type == "p1 base") {
+            this.composite.push(index);
+			this.pointer = index;
+          }
+        }
           for(var gong = 0; gong < platforms[0].grid.length; gong ++) {
             for(var bong = 0; bong < platforms[0].grid[gong].length; bong ++) {
               if (platforms[0].grid[gong][bong]) {
@@ -1763,9 +1760,9 @@ var piece = function(x, y, type, variant, direction, player, level) {
       ctx.lineTo((x + 25) * sf, (y + 23) * sf);
       ctx.stroke();
     }
-  } else if (this.type == "p2 base info") {
+  } else if (this.type == "p2 base") {
     this.inventory = [];
-    this.inventorySize = 2;
+    this.inventorySize = 5;
     this.isComposite = true;
     this.composite = [];
     this.isPrimaryPart = true;
@@ -1773,17 +1770,7 @@ var piece = function(x, y, type, variant, direction, player, level) {
     this.hasCompositeInventory = true;
     this.hasCompositeHealth = true;
     this.isBase = true;
-
-    this.pushItem = function(item) {
-    if (this.composite.length) {
-      if (this.composite[0].inventory.length < this.composite[0].inventorySize) {
-        this.composite[0].inventory.push(item);
-        return true;
-      }
-    } else {
-      return false;
-    }
-  }
+	this.hasSell = true;
 
     this.compositeTakeDamage = function(dmg) {
       this.health -= dmg;
@@ -1791,25 +1778,18 @@ var piece = function(x, y, type, variant, direction, player, level) {
         this.compositeDeath();
       }
     };
+	
     this.returnInventory = function() {
-      console.log("returned inv")
-      if (this.composite.length > 0) {
-        return(this.composite[0].inventory);
-      } else {
-        return(this.inventory);
-      }
+      return(this.inventory);
     };
+	
     this.compositeSiphon = function() {
-      console.log("siphon")
-      if (this.composite.length > 0) {
-        if (this.composite[0].inventory.length > 0) {
-          var t = this.composite[0].inventory.pop();
-          console.log(t);
-          return(t);
-        }
-      }
+      if (this.inventory.length > 0) {
+	  	return(this.inventory.pop());
+	  }
       return(false);
     };
+	
     this.compositeDeath = function() {
       for(var gong = 0; gong < this.composite.length; gong ++) {
         var t = getCoordsOnPlatform(this.composite[gong].x, this.composite[gong].y);
@@ -1818,19 +1798,15 @@ var piece = function(x, y, type, variant, direction, player, level) {
       var t = getCoordsOnPlatform(this.x, this.y);
       t.platform.grid[t.x - 1][t.y - 1] = 0;
     };
+	
     this.compositeInventoryPush = function(input) {
-      if (this.composite.length > 0) {
-        console.log("m1")
-        if (this.composite[0].inventory.length < this.composite[0].inventorySize) {
-          console.log("m2")
-          this.composite[0].inventory.push(input);
-          return(true)
-        }
-      } else {
-        console.log("fcomposite not found")
-      }
-      return(false)
+      if (this.inventory.length < this.inventorySize) {
+	  	this.inventory.push(input);
+		return(true);
+	  }
+      return(false);
     };
+	
     this.draw = function(x, y) {
       ctx.fillStyle = "rgb(60, 130, 190)";
       ctx.fillRect((x + 3) * sf, (y + 3) * sf, 22 * sf, 19 * sf);
@@ -1864,8 +1840,6 @@ var piece = function(x, y, type, variant, direction, player, level) {
       ctx.stroke();
       if (this.composite.length == 0) {
         var index = accessPoint(this.x + 1, this.y, this.level);
-        if (ran(15) == 0) {
-        }
         if (index) {
           if (index.type == "p2 base storage") {
             this.composite.push(index);
@@ -1873,6 +1847,14 @@ var piece = function(x, y, type, variant, direction, player, level) {
         }
       }
       if (turn >= 7) {
+		  if (this.composite.length == 0) {
+        var index = accessPoint(this.x + 3, this.y, this.level);
+        if (index) {
+          if (index.type == "p2 base storage") {
+            this.composite.push(index);
+          }
+        }
+      }
         if (this.composite.length < 5 && platforms.length > 0) {
           for(var gong = 0; gong < platforms[0].grid.length; gong ++) {
             for(var bong = 0; bong < platforms[0].grid[gong].length; bong ++) {
@@ -1885,7 +1867,8 @@ var piece = function(x, y, type, variant, direction, player, level) {
           }
         }
       }
-    }
+    };
+	
   } else if (this.type == "p2 base storage") {
     this.inventory = [];
     this.inventorySize = 5;
@@ -1897,40 +1880,17 @@ var piece = function(x, y, type, variant, direction, player, level) {
     this.hasSell = true;
     this.isBase = true;
 
-    this.pushItem = function(item) {
-      if (this.inventory) {
-        if (this.inventory.length < this.inventorySize) {
-          this.inventory.push(item);
-          return true;
-        }
-      }
-      return false;
-    }
+    this.isPointer = true;
+	this.pointer = 0;
+	  
 
     this.compositeTakeDamage = function(dmg) {
-      if (this.composite.length > 0) {
-        this.composite[0].health -= dmg;
-        if (this.composite[0].health <= 0) {
-          this.composite[0].compositeDeath();
-        }
-      }
+      this.pointer.health -= dmg;
+	  if (this.pointer.health <= 0) {
+	  	this.pointer.die();
+	  }
     };
-    this.compositeInventoryPush = function(input) {
-      if (this.inventory.length < this.inventorySize) {
-        this.inventory.push(input);
-        return(true);
-      }
-      return(false);
-    };
-    this.returnInventory = function() {
-      return(this.inventory);
-    };
-    this.compositeSiphon = function() {
-      if (this.inventory.length > 0) {
-        return(this.inventory.pop());
-      }
-      return(false);
-    };
+
     this.compositeDeath = function() {
       for(var gong = 0; gong < this.composite.length; gong ++) {
         var t = getCoordsOnPlatform(this.composite[gong].x, this.composite[gong].y);
@@ -1939,24 +1899,48 @@ var piece = function(x, y, type, variant, direction, player, level) {
       var t = getCoordsOnPlatform(this.x, this.y);
       t.platform.grid[t.x - 1][t.y - 1] = 0;
     };
-    if (this.composite.length == 0) {
-      var index = accessPoint(this.x - 1, this.y, this.level);
-      if (index) {
-        if (index.type == "p2 base info") {
-          this.composite.push(index);
-        }
-      }
-    }
+
+    this.compositeInventoryPush = function(input) {
+      if (this.pointer) {
+	  	return(this.pointer.compositeInventoryPush(input));
+	  }
+	  return false;
+    };
+	
+    this.returnInventory = function() {
+      if (this.pointer) {
+	  	return(this.pointer.inventory);
+	  }
+	  return false;
+    };
+	
+    this.compositeSiphon = function() {
+     	if (this.pointer) {
+			return(this.pointer.compositeSiphon());
+		}
+		return false;
+    };
+	
     this.draw = function(x, y) {
       if (this.composite.length == 0) {
         var index = accessPoint(this.x - 1, this.y, this.level);
         if (index) {
-          if (index.type == "p2 base info") {
+          if (index.type == "p2 base") {
             this.composite.push(index);
+			this.pointer = index;
           }
         }
       }
       if (turn >= 7) {
+		  if (this.composite.length == 0) {
+        var index = accessPoint(this.x - 3, this.y, this.level);
+        if (index) {
+          if (index.type == "p2 base") {
+            this.composite.push(index);
+			this.pointer = index;
+          }
+        }
+      }
         if (this.composite.length < 5 && platforms.length > 0) {
           for(var gong = 0; gong < platforms[0].grid.length; gong ++) {
             for(var bong = 0; bong < platforms[0].grid[gong].length; bong ++) {
@@ -1985,7 +1969,7 @@ var piece = function(x, y, type, variant, direction, player, level) {
     }
   } else if (this.type == "tree") {
     this.health = 3;
-    this.resources = ["organic matter", "organic matter", "organic matter", "organic matter"];
+    this.resources = ["wood", "wood", "wood", "wood"];
 
 
 
@@ -2228,7 +2212,7 @@ var piece = function(x, y, type, variant, direction, player, level) {
           } else {
             p2.scrap += 26;
           }
-        } else if (item == "organic matter") {
+        } else if (item == "wood") {
           if (this.player == 1) {
             p1.scrap += 10;
           } else {
@@ -2268,7 +2252,7 @@ var piece = function(x, y, type, variant, direction, player, level) {
           ctx.lineTo((x + 17) * sf, (y + 4) * sf);
           ctx.lineTo((x + 14) * sf, (y + 7) * sf);
           ctx.fill();
-        } else if (this.inventory[0] == "organic matter") {
+        } else if (this.inventory[0] == "wood") {
           ctx.fillStyle = "rgb(0, 120, 0)";
           ctx.beginPath();
           ctx.moveTo((x + 8) * sf, (y + 14) * sf);
@@ -3122,9 +3106,13 @@ var piece = function(x, y, type, variant, direction, player, level) {
       return(false);
     };
     this.compositeTakeDamage = function(dmg) {
-      if (this.composite.length > 0) {
-        this.composite[0].compositeTakeDamage(dmg);
-      }
+		console.log("aaa");
+      	if (this.composite.length > 0) {
+		  	this.composite[0].health -= dmg;
+	  		if (this.composite[0].health <= 0) {
+	  			this.composite[0].die();
+	  		}
+      	}
     };
     this.compositeDeath = function() {
       if (this.composite.length > 0) {
@@ -3467,7 +3455,7 @@ var piece = function(x, y, type, variant, direction, player, level) {
           for (var shaker = 0; shaker < this.inventory.length; shaker ++) {
             if (this.inventory[shaker] == "gold") {
               invCount.gold ++;
-            } else if (this.inventory[shaker] == "organic matter") {
+            } else if (this.inventory[shaker] == "wood") {
               invCount.org ++;
             } else if (this.inventory[shaker] == "stone") {
               invCount.stone ++;
@@ -3495,7 +3483,7 @@ var piece = function(x, y, type, variant, direction, player, level) {
                   this.inventory.splice(shaker, 1);
                   shaker --;
                 }
-              } else if (this.inventory[shaker] == "organic matter" || this.inventory[shaker] == "stone") {
+              } else if (this.inventory[shaker] == "wood" || this.inventory[shaker] == "stone") {
                 if (invCount.org > 0) {
                   invCount.org --;
                   this.inventory.splice(shaker, 1);
@@ -3523,7 +3511,10 @@ var piece = function(x, y, type, variant, direction, player, level) {
 
     this.compositeTakeDamage = function(dmg) {
       if (this.mainComposite) {
-        this.mainComposite.takeDamage(dmg);
+		  this.mainComposite.health -= dmg;
+	  	if (this.mainComposite.health <= 0) {
+	 		this.mainComposite.die();
+	  	}
       }
     };
     
@@ -3707,7 +3698,10 @@ var piece = function(x, y, type, variant, direction, player, level) {
 
     this.compositeTakeDamage = function(dmg) {
       if (this.mainComposite) {
-        this.mainComposite.takeDamage(dmg);
+        this.mainComposite.health -= dmg;
+		  if (this.mainComposite.health <= 0) {
+		  	this.mainComposite.die();
+		  }
       }
     };
     
@@ -4059,11 +4053,6 @@ var piece = function(x, y, type, variant, direction, player, level) {
         this.energy -= 2;
         this.drawingAction = true;
 
-
-
-
-        var hits = [];
-        var chits = [];
         var ox = 0;
         var oy = 0;
         if (this.direction == "up") {
@@ -4078,18 +4067,8 @@ var piece = function(x, y, type, variant, direction, player, level) {
         for(var gong = 0; gong < this.range; gong ++) {
           var t = accessPoint(this.x + (ox * (gong + 1)), this.y + (oy * (gong + 1)), this.level);
           if (t) {
-            if (t.hasCompositeHealth) {
-              chits.push(t);
-            } else if (t.health) {
-              hits.push(t);
-            }
+            t.takeDamage(1);
           }
-        }
-        for(var gong = 0; gong < chits.length; gong ++) {
-          chits[gong].compositeTakeDamage(1);
-        }
-        for(var gong = 0; gong < hits.length; gong ++) {
-          hits[gong].takeDamage(1);
         }
       }
     };
@@ -4494,6 +4473,16 @@ var piece = function(x, y, type, variant, direction, player, level) {
           }
         }
         this.flyDistance = gong * 25 + 5;
+		var d = 1;
+		if (this.turnPlaced < turn) {
+			d = 2;
+		}
+		projs.push(new proj((this.x - 1) * 25, (this.y - 1) * 25, d, "mosquito", this.level, {distance: this.flyDistance, target: this.target, direction: this.direction}));
+		if (isMultiplayer) {
+			send_action("makeProjectile", {x: (this.x - 1) * 25, y: (this.y - 1) * 25, dmg: d, type: "mosquito", level: this.level, other: {distance: this.flyDistance, target: this.target, direction: this.direction}});
+		}
+		this.armed = false;
+		this.die();
       }
     }
     this.actionDraw = function(t, x, y) {
@@ -4783,7 +4772,10 @@ var piece = function(x, y, type, variant, direction, player, level) {
             }
             console.log(this.targets[0])
             projs.push(new proj(0, 0, 2, "artillery shell", this.level, {finalX: this.targets[0].x + 1, finalY: this.targets[0].y + 1, height: -600, secondaryDmg: 1}));
-            if (this.targets[0].a > 1) {
+            if (isMultiplayer) {
+				send_action("makeProjectile", {x: 0, y: 0, dmg: 2, type: "artillery shell", level: this.level, other: {finalX: this.targets[0].x + 1, finalY: this.targets[0].y + 1, height: -600, secondaryDmg: 1}});
+			}
+			if (this.targets[0].a > 1) {
               this.targets[0].a --;
             } else {
               this.targets.splice(0, 1);
@@ -4923,7 +4915,10 @@ var piece = function(x, y, type, variant, direction, player, level) {
     
     this.compositeTakeDamage = function(dmg) {
       if (this.pointer) {
-        this.pointer.compositeTakeDamage(dmg);
+        this.pointer.health -= dmg;
+		  if (this.pointer.health <= 0) {
+		  	this.pointer.die();
+		  }
       }
     }
     this.compositeInventoryPush = function(item) {
@@ -4996,7 +4991,10 @@ var piece = function(x, y, type, variant, direction, player, level) {
 
     this.compositeTakeDamage = function(dmg) {
       if (this.pointer) {
-        this.pointer.compositeTakeDamage(dmg);
+        this.pointer.health -= dmg;
+		  if (this.pointer.health <= 0) {
+		  	this.pointer.die();
+		  }
       }
     }
     this.compositeInventoryPush = function(item) {
@@ -5319,7 +5317,10 @@ var piece = function(x, y, type, variant, direction, player, level) {
 
     this.compositeTakeDamage = function(dmg) {
       if (this.composite.length > 0) {
-        this.composite[0].takeDamage(dmg);
+        this.composite[0].health -= dmg;
+		  if (this.composite[0].health <= 0) {
+		  	this.composite[0].die();
+		  }
       }
     };
     //Mark: hehe done :3
@@ -5497,8 +5498,8 @@ var piece = function(x, y, type, variant, direction, player, level) {
         if (c.energy > 0) {
           c.energy --;
           for(var gong = 0; gong < c.inventory.length; gong ++) {
-            if (c.inventory[gong] == "organic matter") {
-              c.compositeInventoryPush("organic matter");
+            if (c.inventory[gong] == "wood") {
+              c.compositeInventoryPush("wood");
               break;
             }
           }
@@ -5756,14 +5757,14 @@ var piece = function(x, y, type, variant, direction, player, level) {
       this.hasDoneEot = true;
       var sum = 0;
       for(var gong = 0; gong < this.inventory.length; gong ++) {
-        if (this.inventory[gong] == "organic matter") {
+        if (this.inventory[gong] == "wood") {
           sum ++;
         }
       }
       if (sum >= 2) {
         sum = 2;
         for(var gong = 0; gong < this.inventory.length; gong ++) {
-          if (this.inventory[gong] == "organic matter") {
+          if (this.inventory[gong] == "wood") {
             if (sum > 0) {
               sum --;
               this.inventory.splice(gong, 1);
@@ -5810,7 +5811,10 @@ var piece = function(x, y, type, variant, direction, player, level) {
     
     this.compositeTakeDamage = function(dmg) {
       if (this.composite.length) {
-        this.composite[0].compositeTakeDamage(dmg);
+        this.composite[0].health -= dmg;
+		  if (this.composite[0].health <= 0) {
+		  	this.composite[0].die();
+		  }
       }
     };
     //Mark: hehe done :3
@@ -5916,22 +5920,45 @@ var piece = function(x, y, type, variant, direction, player, level) {
       ctx.ellipse((x + 12.5) * sf, (y - 10) * sf, 4.5 * sf, 3 * sf, 0, 0, Math.PI * 2, false);
       ctx.stroke();
     }
-
+	
+	this.hasSot = true;
+	this.sot = function() {
+		this.routeLimit = 4;
+	};
+	
     this.hasEot = true;
     this.hasDoneEot = false;
     this.eot = function() {
-      this.hasDoneEot = true;
       for (var gong = 0; gong < this.currentRouting.length; gong ++) {
+		this.routeLimit --;
         var c = this.currentRouting[gong];
+		//inp is the piece that is getting the item
         var inp = accessPoint(c.input.x, c.input.y);
+		//out is the piece that is giving the item
         var out = accessPoint(c.out.x, c.out.y);
-        if (out.inventory && inp.inventory) {
-          if (out.inventory.length && inp.inventory.length < inp.inventorySize) {
-            inp.pushItem(out.inventory.pop());
-          }
+		var item = 0;
+		if (out) {
+			if (out.hasCompositeInventory) {
+				item = out.compositeSiphon();
+			} else if (out.inventory) {
+				if (out.inventory.length) {
+					item = out.inventory.pop();
+				}
+			}
+		}
+		console.log(item);
+		if (item && inp) {
+		  if (inp.inventory) {
+          	if (inp.inventory.length < inp.inventorySize) {
+          	  inp.pushItem(item);
+          	}
+		  }
         }
       }
-      this.currentRouting = [];
+      if (this.routeLimit == 0) {
+	  	this.hasDoneEot = true;
+	  }
+	  this.currentRouting = [];
     };
     this.eotDraw = function(x, y) {
 
@@ -5946,49 +5973,56 @@ var piece = function(x, y, type, variant, direction, player, level) {
     this.hasCompositeInventory = true;
     this.inventory = [];
     this.inventorySize = 2;
-
-
-    this.compositeInventoryPush = function(item) {
-      if (this.baseStorage) {
-        if (this.baseStorage.inventory.length < this.baseStorage.inventorySize) {
-          this.baseStorage.inventory.push(item);
-          return true;
-        }
-      }
-      return false;
-    };
+	
+	this.isPointer = true;
+	this.pointer = 0;
+	  
     this.compositeTakeDamage = function(dmg) {
-      if (this.baseInfo) {
-        this.baseInfo.takeDamage(dmg);
-      } else {
-        console.log("AAAAAAAAAAAAAAA")
-      }
+      this.pointer.health -= dmg;
+		if (this.pointer.health <= 0) {
+			this.pointer.die();
+		}
     };
-    this.compositeSiphon = function() {
-      if (this.baseStorage) {
-        if (this.baseStorage.inventory.length) {
-          return this.baseStorage.inventory.pop();
-        }
-      }
-      return false;
-    };
+
     this.compositeDeath = function() {
-      for (var gong = 0; gong < this.composite.length; gong++) {
+      for(var gong = 0; gong < this.composite.length; gong ++) {
         var t = getCoordsOnPlatform(this.composite[gong].x, this.composite[gong].y);
-        console.log(t.type);
         t.platform.grid[t.x - 1][t.y - 1] = 0;
       }
       var t = getCoordsOnPlatform(this.x, this.y);
       t.platform.grid[t.x - 1][t.y - 1] = 0;
     };
 
+    this.compositeInventoryPush = function(input) {
+      if (this.pointer) {
+	  	return(this.pointer.compositeInventoryPush(input));
+	  }
+	  return false;
+    };
+	
+    this.returnInventory = function() {
+      if (this.pointer) {
+	  	return(this.pointer.inventory);
+	  }
+	  return false;
+    };
+	
+    this.compositeSiphon = function() {
+     	if (this.pointer) {
+			return(this.pointer.compositeSiphon());
+		}
+		return false;
+    };
+
     this.draw = function(x, y) {
       if (this.baseInfo == 0) {
         var t = accessPoint(this.variant.info.x, this.variant.info.y);
         if (t) {
-          if (t.type == "p1 base info") {
+          if (t.type == "p1 base") {
             this.baseInfo = t;
             this.composite.push(t);
+			this.pointer = t;
+			console.log("found it om y gawad")
           }
         }
       }
@@ -6011,9 +6045,11 @@ var piece = function(x, y, type, variant, direction, player, level) {
           var l = [accessPoint(this.x + 1, this.y), accessPoint(this.x + 1, this.y - 1), accessPoint(this.x, this.y - 1)];
         }
         for(var gong = 0; gong < l.length; gong ++) {
+		if (l[gong]) {
           if (l[gong].isBase) {
             this.composite.push(l[gong]);
           }
+		}
         }
         var possible = [{x: 1, y: 0}, {x: 1, y: 1}, {x: 0, y: 1}, {x: -1, y: 1}, {x: -1, y: 0}, {x: -1, y: -1}, {x: 0, y: -1}, {x: 1, y: -1}];
         for(var gong = 0; gong < possible.length; gong ++) {
@@ -6131,30 +6167,18 @@ var piece = function(x, y, type, variant, direction, player, level) {
     this.inventorySize = 2;
 
 
-    this.compositeInventoryPush = function(item) {
-      if (this.baseStorage) {
-        if (this.baseStorage.inventory.length < this.baseStorage.inventorySize) {
-          this.baseStorage.inventory.push(item);
-          return true;
-        }
-      }
-      return false;
-    };
+    this.isPointer = true;
+	this.pointer = 0;
+	  
     this.compositeTakeDamage = function(dmg) {
-      if (this.baseInfo) {
-        this.baseInfo.takeDamage(dmg);
-      }
+      this.pointer.health -= dmg;
+		if (this.pointer.health <= 0) {
+			this.pointer.die();
+		}
     };
-    this.compositeSiphon = function() {
-      if (this.baseStorage) {
-        if (this.baseStorage.inventory.length) {
-          return this.baseStorage.inventory.pop();
-        }
-      }
-      return false;
-    };
+
     this.compositeDeath = function() {
-      for (var gong = 0; gong < this.composite.length; gong++) {
+      for(var gong = 0; gong < this.composite.length; gong ++) {
         var t = getCoordsOnPlatform(this.composite[gong].x, this.composite[gong].y);
         t.platform.grid[t.x - 1][t.y - 1] = 0;
       }
@@ -6162,12 +6186,34 @@ var piece = function(x, y, type, variant, direction, player, level) {
       t.platform.grid[t.x - 1][t.y - 1] = 0;
     };
 
+    this.compositeInventoryPush = function(input) {
+      if (this.pointer) {
+	  	return(this.pointer.compositeInventoryPush(input));
+	  }
+	  return false;
+    };
+	
+    this.returnInventory = function() {
+      if (this.pointer) {
+	  	return(this.pointer.inventory);
+	  }
+	  return false;
+    };
+	
+    this.compositeSiphon = function() {
+     	if (this.pointer) {
+			return(this.pointer.compositeSiphon());
+		}
+		return false;
+    };
+
     this.draw = function(x, y) {
       if (this.baseInfo == 0) {
         var t = accessPoint(this.variant.info.x, this.variant.info.y);
         if (t) {
-          if (t.type == "p2 base info") {
+          if (t.type == "p2 base") {
             this.baseInfo = t;
+			this.pointer = t;
             this.composite.push(t);
           }
         }
@@ -6178,6 +6224,7 @@ var piece = function(x, y, type, variant, direction, player, level) {
           if (t.type == "p2 base storage") {
             this.baseStorage = t;
             this.composite.push(t);
+			  console.log("somethings going right")
           }
         }
       }
@@ -6290,31 +6337,1323 @@ var piece = function(x, y, type, variant, direction, player, level) {
         ctx.fillRect(x * sf, (y + 22) * sf, 3 * sf, 3 * sf);
       }
     }
-  }
+  } else if (this.type == "perfect main") {
+  	  this.health = 5;
+	  this.inventory = [];
+	  this.inventorySize = 6;
+	  this.isComposite = true;
+	  this.composite = [];
+	  this.hasCompositeHealth = true;
+	  this.hasCompositeInventory = true;
+	  
+	  this.hasRouting = true;
+      this.currentRouting = [];
+	  if (this.direction == "up" || this.direction == "down") {
+	  	this.origins = [{x: this.x, y: this.y}, {x: this.x, y: this.y - 1}, {x: this.x, y: this.y + 1}, {x: this.x - 2, y: this.y}, {x: this.x + 2, y: this.y}];
+        this.targets = [{x: this.x, y: this.y}, {x: this.x, y: this.y - 1}, {x: this.x, y: this.y + 1}, {x: this.x - 2, y: this.y}, {x: this.x + 2, y: this.y},
+		{x: this.x - 2, y: this.y - 1}, {x: this.x - 2, y: this.y + 1}, {x: this.x + 2, y: this.y - 1}, {x: this.x + 2, y: this.y + 1}];
+	  } else {
+	  	this.origins = [{x: this.x, y: this.y}, {x: this.x - 1, y: this.y}, {x: this.x + 1, y: this.y}, {x: this.x, y: this.y - 2}, {x: this.x, y: this.y + 2}];
+        this.targets = [{x: this.x, y: this.y}, {x: this.x - 1, y: this.y}, {x: this.x + 1, y: this.y}, {x: this.x, y: this.y - 2}, {x: this.x, y: this.y + 2},
+		{x: this.x - 1, y: this.y - 2}, {x: this.x + 1, y: this.y - 2}, {x: this.x - 1, y: this.y + 2}, {x: this.x + 1, y: this.y + 2}];
+	  }
+	  this.routeLimit = 6;
+	  
+	  this.expansionUpdate = function() {
+		  if (this.direction == "up" || this.direction == "down") {
+		  	this.origins = [{x: this.x, y: this.y}, {x: this.x, y: this.y - 1}, {x: this.x, y: this.y + 1}, {x: this.x - 2, y: this.y}, {x: this.x + 2, y: this.y}];
+	        this.targets = [{x: this.x, y: this.y}, {x: this.x, y: this.y - 1}, {x: this.x, y: this.y + 1}, {x: this.x - 2, y: this.y}, {x: this.x + 2, y: this.y},
+			{x: this.x - 2, y: this.y - 1}, {x: this.x - 2, y: this.y + 1}, {x: this.x + 2, y: this.y - 1}, {x: this.x + 2, y: this.y + 1}];
+		  } else {
+		  	this.origins = [{x: this.x, y: this.y}, {x: this.x - 1, y: this.y}, {x: this.x + 1, y: this.y}, {x: this.x, y: this.y - 2}, {x: this.x, y: this.y + 2}];
+	        this.targets = [{x: this.x, y: this.y}, {x: this.x - 1, y: this.y}, {x: this.x + 1, y: this.y}, {x: this.x, y: this.y - 2}, {x: this.x, y: this.y + 2},
+			{x: this.x - 1, y: this.y - 2}, {x: this.x + 1, y: this.y - 2}, {x: this.x - 1, y: this.y + 2}, {x: this.x + 1, y: this.y + 2}];
+		  }
+	  }
+	  
+	  this.compositeTakeDamage = function(dmg) {
+        this.health -= dmg;
+        if (this.health <= 0) {
+      	  this.compositeDeath();
+        }
+  	  };
+	  
+      this.returnInventory = function() {
+        return(this.inventory);
+      };
+	  
+    this.compositeSiphon = function() {
+      if (this.inventory.length > 0) {
+	  	return(this.inventory.pop());
+	  }
+      return(false);
+    };
+	
+    this.compositeDeath = function() {
+      for(var gong = 0; gong < this.composite.length; gong ++) {
+        var t = getCoordsOnPlatform(this.composite[gong].x, this.composite[gong].y);
+        t.platform.grid[t.x - 1][t.y - 1] = 0;
+      }
+      var t = getCoordsOnPlatform(this.x, this.y);
+      t.platform.grid[t.x - 1][t.y - 1] = 0;
+    };
+	
+    this.compositeInventoryPush = function(input) {
+      if (this.inventory.length < this.inventorySize) {
+	  	this.inventory.push(input);
+		return(true);
+	  }
+      return(false);
+    };
+	  
+	  this.draw = function(x, y) {
+		  x += 12.5;
+		  y += 12.5;
+		  var a = 0;
+		  if (this.direction == "up") {
+		  	a = Math.PI * -0.5;
+		  } else if (this.direction == "down") {
+		  	a = Math.PI * 0.5;
+		  } else if (this.direction == "left") {
+		  	a = Math.PI;
+		  }
+		  ctx.fillStyle = "rgb(14, 123, 22)";
+		  ctx.lineWidth = 1.5 * sf;
+		  ctx.beginPath();
+		  ctx.moveTo((x + Math.cos(a) * 8.5) * sf, (y + Math.sin(a) * 8.5) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 12.5) * sf, (y + Math.sin(a + Math.PI * 0.5) * 12.5) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI) * 8.5) * sf, (y + Math.sin(a + Math.PI) * 8.5) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 1.5) * 12.5) * sf, (y + Math.sin(a + Math.PI * 1.5) * 12.5) * sf);
+		  ctx.fill();
+		  
+		  ctx.beginPath();
+		  //ups
+		  ctx.moveTo((x + Math.cos(a + Math.PI * -0.5) * 37.5 + Math.cos(a) * 7) * sf, (y + Math.sin(a + Math.PI * -0.5) * 37.5 + Math.sin(a) * 7) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 33.5 + Math.cos(a) * 3) * sf, (y + Math.sin(a + Math.PI * -0.5) * 33.5 + Math.sin(a) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 33.5 + Math.cos(a) * 3) * sf, (y + Math.sin(a + Math.PI * 0.5) * 33.5 + Math.sin(a) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 37.5 + Math.cos(a) * 7) * sf, (y + Math.sin(a + Math.PI * 0.5) * 37.5 + Math.sin(a) * 7) * sf);
+		  //downs
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 37.5 + Math.cos(a + Math.PI) * 7) * sf, (y + Math.sin(a + Math.PI * 0.5) * 37.5 + Math.sin(a + Math.PI) * 7) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 33.5 + Math.cos(a + Math.PI) * 3) * sf, (y + Math.sin(a + Math.PI * 0.5) * 33.5 + Math.sin(a + Math.PI) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 33.5 + Math.cos(a + Math.PI) * 3) * sf, (y + Math.sin(a + Math.PI * -0.5) * 33.5 + Math.sin(a + Math.PI) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 37.5 + Math.cos(a + Math.PI) * 7) * sf, (y + Math.sin(a + Math.PI * -0.5) * 37.5 + Math.sin(a + Math.PI) * 7) * sf);
+		  
+		  ctx.fill();
+		  
+		  //outline:
+		  
+		  ctx.lineWidth = 1.25 * sf;
+		  ctx.strokeStyle = "rgb(0, 0, 40)";
+		  ctx.beginPath();
+		  //ups
+		  ctx.moveTo((x + Math.cos(a + Math.PI * -0.5) * 37.5 + Math.cos(a) * 7) * sf, (y + Math.sin(a + Math.PI * -0.5) * 37.5 + Math.sin(a) * 7) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 33.5 + Math.cos(a) * 3) * sf, (y + Math.sin(a + Math.PI * -0.5) * 33.5 + Math.sin(a) * 3) * sf);
+		  
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 1.5) * 7.5 + Math.cos(a) * 3) * sf, (y + Math.sin(a + Math.PI * 1.5) * 7.5 + Math.sin(a) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a) * 8.5) * sf, (y + Math.sin(a) * 8.5) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 7.5 + Math.cos(a) * 3) * sf, (y + Math.sin(a + Math.PI * 0.5) * 7.5 + Math.sin(a) * 3) * sf);
+		  
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 33.5 + Math.cos(a) * 3) * sf, (y + Math.sin(a + Math.PI * 0.5) * 33.5 + Math.sin(a) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 37.5 + Math.cos(a) * 7) * sf, (y + Math.sin(a + Math.PI * 0.5) * 37.5 + Math.sin(a) * 7) * sf);
+		  //downs
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 37.5 + Math.cos(a + Math.PI) * 7) * sf, (y + Math.sin(a + Math.PI * 0.5) * 37.5 + Math.sin(a + Math.PI) * 7) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 33.5 + Math.cos(a + Math.PI) * 3) * sf, (y + Math.sin(a + Math.PI * 0.5) * 33.5 + Math.sin(a + Math.PI) * 3) * sf);
+		  
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 7.5 + Math.cos(a + Math.PI) * 3) * sf, (y + Math.sin(a + Math.PI * 0.5) * 7.5 + Math.sin(a + Math.PI) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI) * 8.5) * sf, (y + Math.sin(a + Math.PI) * 8.5) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 1.5) * 7.5 + Math.cos(a + Math.PI) * 3) * sf, (y + Math.sin(a + Math.PI * 1.5) * 7.5 + Math.sin(a + Math.PI) * 3) * sf);
+		  
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 33.5 + Math.cos(a + Math.PI) * 3) * sf, (y + Math.sin(a + Math.PI * -0.5) * 33.5 + Math.sin(a + Math.PI) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 37.5 + Math.cos(a + Math.PI) * 7) * sf, (y + Math.sin(a + Math.PI * -0.5) * 37.5 + Math.sin(a + Math.PI) * 7) * sf);
+		  
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 37.5 + Math.cos(a) * 7) * sf, (y + Math.sin(a + Math.PI * -0.5) * 37.5 + Math.sin(a) * 7) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 33.5 + Math.cos(a) * 3) * sf, (y + Math.sin(a + Math.PI * -0.5) * 33.5 + Math.sin(a) * 3) * sf);
+		  
+		  ctx.stroke();
+		  
+	  	  ctx.fillStyle = "rgb(40, 33, 152)";
+		  ctx.beginPath();
+		  ctx.moveTo((x + Math.cos(a) * 5.6) * sf, (y + Math.sin(a) * 5.6) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 8) * sf, (y + Math.sin(a + Math.PI * 0.5) * 8) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI) * 5.6) * sf, (y + Math.sin(a + Math.PI) * 5.6) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 1.5) * 8) * sf, (y + Math.sin(a + Math.PI * 1.5) * 8) * sf);
+		  ctx.fill();
+	  };
+	  
+	  this.hasSot = true;
+		this.sot = function() {
+			this.routeLimit = 4;
+		};
+	  
+	  this.hasEot = true;
+    this.hasDoneEot = false;
+    this.eot = function() {
+      for (var gong = 0; gong < this.currentRouting.length; gong ++) {
+		this.routeLimit --;
+        var c = this.currentRouting[gong];
+		//inp is the piece that is getting the item
+        var inp = accessPoint(c.input.x, c.input.y);
+		//out is the piece that is giving the item
+        var out = accessPoint(c.out.x, c.out.y);
+		var item = 0;
+		if (out) {
+			if (out.hasCompositeInventory) {
+				
+				item = out.compositeSiphon();
+			} else if (out.inventory) {
+				if (out.inventory.length) {
+					item = out.inventory.pop();
+				}
+			}
+		}
+		console.log(item);
+		if (item && inp) {
+		  if (inp.inventory) {
+          	if (inp.inventory.length < inp.inventorySize) {
+          	  inp.pushItem(item);
+          	}
+		  }
+        }
+      }
+      if (this.routeLimit == 0) {
+	  	this.hasDoneEot = true;
+	  }
+	  this.currentRouting = [];
+    };
+    this.eotDraw = function(x, y) {
+		
+    };
+  } else if (this.type == "perfect pointer") {
+  	  this.isPointer = true;
+	  this.pointer = 0;
+	  
+	  this.inventory = [];
+	  this.inventorySize = 2;
+	  
+	  this.isComposite = true;
+	  this.composite = [];
+	  
+	  this.hasCompositeInventory = true;
+	  this.hasCompositeHealth = true;
+	  
+	  
+	  this.compositeTakeDamage = function(dmg) {
+      	this.pointer.health -= dmg;
+		  if (this.pointer.health <= 0) {
+		  	this.pointer.die();
+		  }
+      };
 
+    this.compositeDeath = function() {
+      for(var gong = 0; gong < this.composite.length; gong ++) {
+        var t = getCoordsOnPlatform(this.composite[gong].x, this.composite[gong].y);
+        t.platform.grid[t.x - 1][t.y - 1] = 0;
+      }
+      var t = getCoordsOnPlatform(this.x, this.y);
+      t.platform.grid[t.x - 1][t.y - 1] = 0;
+    };
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+    this.compositeInventoryPush = function(input) {
+      if (this.pointer) {
+	  	return(this.pointer.compositeInventoryPush(input));
+	  }
+	  return false;
+    };
+	
+    this.returnInventory = function() {
+      if (this.pointer) {
+	  	return(this.pointer.inventory);
+	  }
+	  return false;
+    };
+	
+    this.compositeSiphon = function() {
+     	if (this.pointer) {
+			return(this.pointer.compositeSiphon());
+		}
+		return false;
+    };
+	  
+	  this.draw = function() {
+	  	if (this.pointer == 0) {
+			if (this.direction == "up") {
+				var t = accessPoint(this.x, this.y - 1);
+			} else if (this.direction == "down") {
+				var t = accessPoint(this.x, this.y + 1);
+			} else if (this.direction == "left") {
+				var t = accessPoint(this.x - 1, this.y);
+			} else {
+				var t = accessPoint(this.x + 1, this.y);
+			}
+			
+			if (t) {
+				if (t.type == "perfect main") {
+					this.pointer = t;
+					t.composite.push(this);
+					this.composite.push(t);
+				}
+			}
+		}
+		
+		if (this.composite.length < 2) {
+			if (this.direction == "up") {
+				var t = accessPoint(this.x, this.y - 2);
+			} else if (this.direction == "down") {
+				var t = accessPoint(this.x, this.y + 2);
+			} else if (this.direction == "left") {
+				var t = accessPoint(this.x - 2, this.y);
+			} else {
+				var t = accessPoint(this.x + 2, this.y);
+			}
+			
+			if (t) {
+				if (t.type == "perfect pointer") {
+					this.composite.push(t);
+				}
+			}
+		}
+	  }
+	} else if (this.type == "force converter") {
+		this.health = 1;
+		this.inventory = [];
+		this.inventorySize = 4;
+		
+		this.canAutoOut = true;
+		this.isAutoOut = false;
+		this.autoOutConfig = "right";
+		
+		this.energy = 0;
+		this.hasAction = true;
+		
+		this.isActive = true;
+		this.turnsUntilActive = 0;
+		
+		this.hasDamageModifier = true;
+		this.modifyDamage = function(dmg) {
+			return(dmg);
+		}
+		
+		this.hasSpecialRot = true;
+	    this.specialRot = function() {
+			var o1, o2;
+			if (this.rotation == "up" || this.rotation == "down") {
+		 		o1 = accessPoint(this.x + 1, this.y);
+				o2 = accessPoint(this.x - 1, this.y);
+			} else {
+				o1 = accessPoint(this.x, this.y + 1);
+				o2 = accessPoint(this.x, this.y - 1);
+			}
+			
+			if (o1) {
+				o1.hasDamageModifier = false;
+			}
+			if (o2) {
+				o2.hasDamageModifier = false;
+			}
+	    };
+		
+		this.exploding = false;
+		this.die = function() {
+			console.log("force converter dying")
+			if (!this.exploding && this.isActive) {
+				this.exploding = true;
+				
+				var energy = 0;
+				for(var gilb = 0; gilb < this.inventory.length; gilb ++) {
+					if (this.inventory[gilb] == "energy") {
+						energy ++;
+					}
+				}
+				
+				console.log(energy);
+				
+				if (this.direction == "up") {
+					var t1 = accessPoint(this.x, this.y - 1);
+					var t2 = accessPoint(this.x, this.y + 1);
+				} else if (this.direction == "down") {
+					var t1 = accessPoint(this.x, this.y - 1);
+					var t2 = accessPoint(this.x, this.y + 1);
+				} else if (this.direction == "left") {
+					var t1 = accessPoint(this.x - 1, this.y);
+					var t2 = accessPoint(this.x + 1, this.y);
+				} else {
+					var t1 = accessPoint(this.x - 1, this.y);
+					var t2 = accessPoint(this.x + 1, this.y);
+				}
+				
+				if (t1) {
+					if (t1.hasDamageModifier) {
+						t1.hasDamageModifier = false;
+						t1.relevantConverter = 0;
+					}
+				}
+				
+				if (t2) {
+					if (t1.hasDamageModifier) {
+						t1.hasDamageModifier = false;
+						t1.relevantConverter = 0;
+					}
+				}
+				
+				var surroundings = [[this.x - 1, this.y - 1], [this.x, this.y - 1], [this.x + 1, this.y - 1], [this.x + 1, this.y], [this.x + 1, this.y + 1], [this.x, this.y + 1], [this.x - 1, this.y + 1], [this.x - 1, this.y]];
+				
+				for(var gilb = 0; gilb < surroundings.length; gilb ++) {
+					var t = accessPoint(surroundings[gilb][0], surroundings[gilb][1], this.level);
+					if (t) {
+						t.takeDamage(energy);
+						console.log("hit!");
+					}
+				}
+				
+				var a = 0;
+				for(var gilb = 0; gilb < 20; gilb ++) {
+					var color = "rgba(" + (200 + ran(60)) + ", " + (200 + ran(60)) + ", " + (ran(20)) + ", " + (0.6 + rand(0.4)) + ")";
+					var velocity = {mx: Math.cos(a) * (3 + rand(1.5)), my: Math.sin(a) * (3 + rand(1.5))};
+					var p = new particle(this.x * 25 - 12.5, this.y * 25 - 12.5, 6 + rand(10), 18, {shape: "circle", color: color, velocity: velocity, end: "shrink"});
+					particles.push(p);
+					a += Math.PI / 10;
+				}
+				
+				var a = Math.PI / 20;
+				for(var gilb = 0; gilb < 20; gilb ++) {
+					var color = "rgba(" + (200 + ran(60)) + ", " + (200 + ran(60)) + ", " + (ran(20)) + ", " + (0.6 + rand(0.4)) + ")";
+					var velocity = {mx: Math.cos(a) * (2 + rand(1)), my: Math.sin(a) * (2 + rand(1))};
+					var p = new particle(this.x * 25 - 12.5, this.y * 25 - 12.5, 16 + rand(10), 36, {shape: "circle", color: color, velocity: velocity, end: "shrink"});
+					particles.push(p);
+					a += Math.PI / 10;
+				}
+				
+				var a = Math.PI / 14;
+				for(var gilb = 0; gilb < 9; gilb ++) {
+					var color = "rgba(" + (200 + ran(60)) + ", " + (200 + ran(60)) + ", " + (ran(20)) + ", " + (0.6 + rand(0.4)) + ")";
+					var velocity = {mx: Math.cos(a) * (3 + rand(1.5)), my: Math.sin(a) * (3 + rand(1.5))};
+					var p = new particle(this.x * 25 - 12.5, this.y * 25 - 12.5, 26 + rand(16), 36, {shape: "circle", color: color, velocity: velocity, end: "shrink"});
+					particles.push(p);
+					a += Math.PI / 4.5;
+				}
+			}
+			var t = getCoordsOnPlatform(this.x, this.y);
+	      	t.platform.grid[t.x - 1][t.y - 1] = 0;
+		};
+		
+		this.takeDamage = function(dmg) {
+			for(var ho = 0; ho < dmg; ho++) {
+				console.log("yeouch!");
+				if (this.inventory.length < this.inventorySize) {
+					this.inventory.push("energy");
+				} else {
+					this.die();
+				}
+			}
+		}
+		
+		this.draw = function(x, y) {
+			x += 12.5;
+			y += 12.5;
+			
+			var a = 0;
+			if (this.direction == "up") {
+				a = Math.PI * -0.5;
+				var t1 = accessPoint(this.x, this.y - 1);
+				var t2 = accessPoint(this.x, this.y + 1);
+			} else if (this.direction == "down") {
+				a = Math.PI * 0.5;
+				var t1 = accessPoint(this.x, this.y - 1);
+				var t2 = accessPoint(this.x, this.y + 1);
+			} else if (this.direction == "left") {
+				a = Math.PI;
+				var t1 = accessPoint(this.x - 1, this.y);
+				var t2 = accessPoint(this.x + 1, this.y);
+			} else {
+				var t1 = accessPoint(this.x - 1, this.y);
+				var t2 = accessPoint(this.x + 1, this.y);
+			}
+			
+			if (this.isActive) {
+				if (t1) {
+					if (!t1.isBase && !t1.hasDamageModifier) {
+						t1.hasDamageModifier = true;
+						t1.relevantConverter = this;
+						t1.modifyDamage = function(dmg) {
+							for(var ag = 0; ag < dmg; dmg --) {
+								console.log("yeowch from " + this.type);
+								if (this.relevantConverter.inventory.length < this.relevantConverter.inventorySize) {
+									this.relevantConverter.inventory.push("energy");
+								} else {
+									this.relevantConverter.die();
+									break;
+								}
+							}
+							return(dmg);
+						}
+					}
+				}
+				
+				if (t2) {
+					if (!t2.isBase && !t2.hasDamageModifier) {
+						t2.hasDamageModifier = true;
+						t2.relevantConverter = this;
+						t2.modifyDamage = function(dmg) {
+							for(var ag = 0; ag < dmg; dmg --) {
+								console.log("yeowch from " + this.type);
+								if (this.relevantConverter.inventory.length < this.relevantConverter.inventorySize) {
+									this.relevantConverter.inventory.push("energy");
+								} else {
+									this.relevantConverter.die();
+									break;
+								}
+							}
+							return(dmg);
+						}
+					}
+				}
+			}
+			
+			var pes = [
+				{x: -2.5, y: -2.5}, {x: -7.5, y: -5.5}, {x: -7.5, y: -9}, {x: -5, y: -12.5}, {x: -7.5, y: -12.5}, {x: -10, y: -10}, {x: -10, y: -5}, {x: -5, y: 0},
+				{x: -10, y: 5}, {x: -10, y: 10}, {x: -7.5, y: 12.5}, {x: -5, y: 12.5}, {x: -7.5, y: 9}, {x: -7.5, y: 5.5}, {x: -2.5, y: 2.5},
+				{x: 2.5, y: 2.5}, {x: 7.5, y: 5.5}, {x: 7.5, y: 9}, {x: 5, y: 12.5}, {x: 7.5, y: 12.5}, {x: 10, y: 10}, {x: 10, y: 5}, {x: 5, y: 0},
+				{x: 10, y: -5}, {x: 10, y: -10}, {x: 7.5, y: -12.5}, {x: 5, y: -12.5}, {x: 7.5, y: -9}, {x: 7.5, y: -5.5}, {x: 2.5, y: -2.5}];
+			
+			if (this.isActive) {
+				ctx.fillStyle = "rgb(50, 100, 200)";
+			} else {
+				ctx.fillStyle = "rgb(25, 50, 100)";
+			}
+			ctx.beginPath();
+			for(var g = 0; g < pes.length; g++) {
+				if (g == 0) {
+					ctx.moveTo((x + Math.cos(a + Math.PI * -0.5) * pes[g].x + Math.cos(a) * pes[g].y) * sf, (y + Math.sin(a + Math.PI * -0.5) * pes[g].x + Math.sin(a) * pes[g].y) * sf);
+				} else {
+					ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * pes[g].x + Math.cos(a) * pes[g].y) * sf, (y + Math.sin(a + Math.PI * -0.5) * pes[g].x + Math.sin(a) * pes[g].y) * sf);
+				}
+				//ctx.arc((x + pes[g].x) * sf, (y + pes[g].y) * sf, 1 * sf, 0, Math.PI * 2, false);
+			}
+			ctx.fill();
+			
+			var sout = 12;
+			var sin = 3.5 * Math.sqrt(2);
+			
+			if (this.isActive) {
+				ctx.fillStyle = "rgb(170, 150, 40)";
+			} else {
+				ctx.fillStyle = "rgb(85, 75, 20)";
+			}
+			ctx.beginPath();
+			for(var g = 0; g < 8; g ++) {
+				var d = 0;
+				if (g % 2 == 0) {
+					d = sout;
+				} else {
+					d = sin;
+				}
+				if (g == 0) {
+					ctx.moveTo((x + Math.cos(a + Math.PI * -0.25 * g) * d) * sf, (y + Math.sin(a + Math.PI * -0.25 * g) * d) * sf);
+				} else {
+					ctx.lineTo((x + Math.cos(a + Math.PI * -0.25 * g) * d) * sf, (y + Math.sin(a + Math.PI * -0.25 * g) * d) * sf);
+				}
+			}
+			ctx.fill();
+			
+			var sideoff = -9;
+			var long = 8;
+			var short = 2.5;
+			ctx.fillStyle = "rgb(20, 60, 60)";
+			ctx.beginPath();
+			ctx.moveTo((x + Math.cos(a + Math.PI * -0.5) * sideoff + Math.cos(a) * long) * sf, (y + Math.sin(a + Math.PI * -0.5) * sideoff + Math.sin(a) * long) * sf);
+			ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * (sideoff - short)) * sf, (y + Math.sin(a + Math.PI * -0.5) * (sideoff - short)) * sf);
+			ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * sideoff + Math.cos(a) * -long) * sf, (y + Math.sin(a + Math.PI * -0.5) * sideoff + Math.sin(a) * -long) * sf);
+			ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * (sideoff + short)) * sf, (y + Math.sin(a + Math.PI * -0.5) * (sideoff + short)) * sf);
+			ctx.fill();
+			
+			sideoff = 9;
+			ctx.beginPath();
+			ctx.moveTo((x + Math.cos(a + Math.PI * -0.5) * sideoff + Math.cos(a) * long) * sf, (y + Math.sin(a + Math.PI * -0.5) * sideoff + Math.sin(a) * long) * sf);
+			ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * (sideoff - short)) * sf, (y + Math.sin(a + Math.PI * -0.5) * (sideoff - short)) * sf);
+			ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * sideoff + Math.cos(a) * -long) * sf, (y + Math.sin(a + Math.PI * -0.5) * sideoff + Math.sin(a) * -long) * sf);
+			ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * (sideoff + short)) * sf, (y + Math.sin(a + Math.PI * -0.5) * (sideoff + short)) * sf);
+			ctx.fill();
+			
+			ctx.fillStyle = "rgb(10, 30, 30)";
+			sideoff = 0;
+			long = 10;
+			short = 3.5;
+			ctx.beginPath();
+			ctx.moveTo((x + Math.cos(a + Math.PI * -0.5) * sideoff + Math.cos(a) * long) * sf, (y + Math.sin(a + Math.PI * -0.5) * sideoff + Math.sin(a) * long) * sf);
+			ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * (sideoff - short)) * sf, (y + Math.sin(a + Math.PI * -0.5) * (sideoff - short)) * sf);
+			ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * sideoff + Math.cos(a) * -long) * sf, (y + Math.sin(a + Math.PI * -0.5) * sideoff + Math.sin(a) * -long) * sf);
+			ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * (sideoff + short)) * sf, (y + Math.sin(a + Math.PI * -0.5) * (sideoff + short)) * sf);
+			ctx.fill();
+		}
+		
+		this.hasEot = true;
+		this.eot = function() {
+			if (this.isAutoOut && this.inventory.length) {
+				if (this.autoOutConfig == "up") {
+					var t = accessPoint(this.x, this.y - 1);
+				} else if (this.autoOutConfig == "down") {
+					var t = accessPoint(this.x, this.y + 1);
+				} else if (this.autoOutConfig == "left") {
+					var t = accessPoint(this.x - 1, this.y);
+				} else {
+					var t = accessPoint(this.x + 1, this.y);
+				}
+				if (t) {
+					if (t.inventory) {
+						var item = this.inventory.pop();
+						if (!t.pushItem(item)) {
+							this.inventory.push(item);
+						}
+					}
+				}
+			}
+			var eremaining = 2;
+			for(var g = 0; g < this.inventory.length; g++) {
+				if (this.inventory[g] == "energy" && eremaining > 0) {
+					this.inventory.splice(g, 1);
+					eremaining --;
+					g --;
+					this.energy ++;
+				}
+			}
+		};
+		
+		this.eotDraw = function() {
+			
+		};
+		
+		this.hasSot = true;
+		this.sot = function() {
+			if (!this.active && activePlayer == this.player) {
+				this.turnsUntilActive --;
+				if (this.turnsUntilActive <= 0) {
+					this.isActive = true;
+				}
+			}
+		}
+		
+		this.action = function() {
+			if (this.energy >= 2 && this.isActive) {
+				this.energy -= 2;
+				this.isActive = false;
+				this.turnsUntilActive = 2;
+				
+				if (this.direction == "up") {
+					var t1 = accessPoint(this.x, this.y - 1);
+					var t2 = accessPoint(this.x, this.y + 1);
+				} else if (this.direction == "down") {
+					var t1 = accessPoint(this.x, this.y - 1);
+					var t2 = accessPoint(this.x, this.y + 1);
+				} else if (this.direction == "left") {
+					var t1 = accessPoint(this.x - 1, this.y);
+					var t2 = accessPoint(this.x + 1, this.y);
+				} else {
+					var t1 = accessPoint(this.x - 1, this.y);
+					var t2 = accessPoint(this.x + 1, this.y);
+				}
+				
+				if (t1) {
+					if (t1.hasDamageModifier) {
+						t1.hasDamageModifier = false;
+						t1.relevantConverter = 0;
+					}
+				}
+				
+				if (t2) {
+					if (t2.hasDamageModifier) {
+						t2.hasDamageModifier = false;
+						t2.relevantConverter = 0;
+					}
+				}
+			}
+		};
+		
+		this.actionAngle = 0;
+		this.actionDraw = function(t, x, y) {
+			if (t == 1) {
+				actionAngle = 0;
+			}
+			
+			this.actionAngle += 0.9;
+			
+			for(var gilb = 0; gilb < 3; gilb ++) {
+				particles.push(new particle(x + 12.5, y + 12.5, 10, 16, {shape: "circle", color: "rgba(255, 200, 0, " + (0.8 * (1 - (t / 60))) + ")", velocity: {mx: Math.cos(this.actionAngle) * 3, my: Math.sin(this.actionAngle) * 3}, end: "shrink"}));
+				this.actionAngle += Math.PI * (2 / 3);
+			}
+			if (t > 60) {
+				this.isActivating = false;
+			}
+		}
+		
+		
+	} else if (this.type == "jailbreak focus") {
+		this.isComposite = true;
+		this.composite = [];
+		
+		this.hasCompositeHealth = false;
+		this.health = 4;
+		
+		this.hasCompositeInventory = false;
+		this.inventory = [];
+		this.inventorySize = 1;
+		
+		this.globalActions = 1;
+		
+		this.compositeDeath = function() {
+			var t = getCoordsOnPlatform(this.x, this.y);
+			t.platform.grid[t.x - 1][t.y - 1] = 0;
+		};
+		
+		this.draw = function(x, y) {
+			x += 12.5;
+			y += 12.5;
+			
+			if (this.composite.length < 2) {
+				var a = 0;
+				var t1 = accessPoint(this.x - 1, this.y);
+				var t2 = accessPoint(this.x - 1, this.y - 1);
+				if (this.direction == "up") {
+					a = Math.PI * -0.5;
+					t1 = accessPoint(this.x, this.y + 1);
+					t2 = accessPoint(this.x - 1, this.y + 1);
+				} else if (this.direction == "down") {
+					a = Math.PI * 0.5;
+					t1 = accessPoint(this.x, this.y - 1);
+					t2 = accessPoint(this.x + 1, this.y - 1);
+				} else if (this.direction == "left") {
+					a = Math.PI;
+					t1 = accessPoint(this.x + 1, this.y);
+					t2 = accessPoint(this.x + 1, this.y + 1);
+				}
+				
+				if (t1) {
+					if (t1.type == "jailbreak body") {
+						this.composite.push(t1);
+					}
+				}
+				if (t2) {
+					if (t2.type == "jailbreak generator") {
+						this.composite.push(t2);
+					}
+				}
+			} else {
+				var a = 0;
+				if (this.direction == "up") {
+					a = Math.PI * -0.5;
+				} else if (this.direction == "down") {
+					a = Math.PI * 0.5;
+				} else if (this.direction == "left") {
+					a = Math.PI;
+				}
+			}
+			
+			var colors = ["rgb(180, 180, 180)", "rgb(255, 30, 20)", "rgb(200, 10, 50)", "rgb(150, 0, 60)", "rgb(220, 30, 10)", "rgb(255, 80, 50)", "rgb(185, 15, 30)"];
+			var shapes = [
+				[{x: 4, y: 10}, {x: 5, y: 12.5}, {x: -5, y: 12.5}, {x: -4, y: 10}],
+				[{x: 0, y: -11.5}, {x: -10, y: 0}, {x: -4, y: -1}, {x: 0, y: -3.5}],
+				[{x: 0, y: -11.5}, {x: 10, y: 0}, {x: 4, y: -1}, {x: 0, y: -3.5}],
+				[{x: 4, y: -1}, {x: 10, y: 0}, {x: 4, y: 10}, {x: 0, y: 5}],
+				[{x: -4, y: -1}, {x: -10, y: 0}, {x: -4, y: 10}, {x: 0, y: 5}],
+				[{x: 0, y: -3.5}, {x: 4, y: -1}, {x: 0, y: 5}, {x: -4, y: -1}],
+				[{x: 0, y: 5}, {x: 4, y: 10}, {x: -4, y: 10}]];
+			
+			var outlines = [[{x: 0, y: -11.5}, {x: 10, y: 0}, {x: 4, y: 10}, {x: -4, y: 10}, {x: -10, y: 0}, {x: 0, y: -11.5}, {x: 10, y: 0}],
+				[{x: 0, y: -3.5}, {x: 4, y: -1}, {x: 0, y: 5}, {x: -4, y: -1}, {x: 0, y: -3.5}, {x: 4, y: -1}],
+				[{x: 0, y: -11.5}, {x: 0, y: -3.5}],
+				[{x: 4, y: -1}, {x: 10, y: 0}],
+				[{x: 0, y: 5}, {x: 4, y: 10}],
+				[{x: 0, y: 5}, {x: -4, y: 10}],
+				[{x: -4, y: -1}, {x: -10, y: 0}],
+				[{x: 4, y: 10}, {x: 5, y: 12.5}],
+				[{x: -4, y: 10}, {x: -5, y: 12.5}]];
+			
+			
+			for(var l = 0; l < shapes.length; l++) {
+				ctx.fillStyle = colors[l];
+				ctx.beginPath();
+				for(var g = 0; g < shapes[l].length; g++) {
+					if (g == 0) {
+						ctx.moveTo((x + Math.cos(a + Math.PI * 0.5) * shapes[l][g].x + Math.cos(a + Math.PI) * shapes[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * shapes[l][g].x + Math.sin(a + Math.PI) * shapes[l][g].y) * sf);
+					} else {
+						ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * shapes[l][g].x + Math.cos(a + Math.PI) * shapes[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * shapes[l][g].x + Math.sin(a + Math.PI) * shapes[l][g].y) * sf);
+					}
+				}
+				ctx.fill();
+			}
+			
+			for(var l = 0; l < outlines.length; l++) {
+				ctx.lineWidth = 1 * sf;
+				ctx.strokeStyle = "rgb(100, 5, 5)";
+				ctx.beginPath();
+				for(var g = 0; g < outlines[l].length; g++) {
+					if (g == 0) {
+						ctx.moveTo((x + Math.cos(a + Math.PI * 0.5) * outlines[l][g].x + Math.cos(a + Math.PI) * outlines[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * outlines[l][g].x + Math.sin(a + Math.PI) * outlines[l][g].y) * sf);
+					} else {
+						ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * outlines[l][g].x + Math.cos(a + Math.PI) * outlines[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * outlines[l][g].x + Math.sin(a + Math.PI) * outlines[l][g].y) * sf);
+					}
+				}
+				ctx.stroke();
+			}
+		};
+		
+		this.hasSot = true;
+		this.sot = function() {
+			this.globalActions = 2;
+			this.hasBeenChosen = false;
+			this.isRealAction = false;
+		};
+		
+		this.hasAction = true;
+		this.isRealAction = false;
+		
+		this.hits = 0;
+		this.final1 = 0;
+		this.final2 = 0;
+		
+		this.hasBeenChosen = false;
+		
+		this.action = function() {
+			if (this.globalActions > 0 && !this.hasBeenChosen) {
+				this.hasBeenChosen = true;
+				if (!this.isRealAction) {
+					this.isRealAction = true;
+				}
+				
+				this.globalActions --;
+				if (this.composite[0]) {
+					this.composite[0].globalActions --;
+				}
+				if (this.composite[1]) {
+					this.composite[1].globalActions --;
+				}
+				
+				var xoff = 1;
+				var yoff = 0;
+				if (this.direction == "up") {
+					xoff = 0;
+					yoff = -1;
+				} else if (this.direction == "down") {
+					xoff = 0;
+					yoff = 1;
+				} else if (this.direction == "left") {
+					xoff = -1;
+					yoff = 0;
+				}
+				
+				var range = 16;
+				
+				this.hits = 0;
+				
+				for(var g = 1; g < range; g++) {
+					var t = accessPoint(this.x + xoff * g, this.y + yoff * g);
+					if (t) {
+						this.hits ++;
+						if (this.hits == 1) {
+							t.takeDamage(2);
+							
+							this.final1 = g;
+						} else {
+							t.takeDamage(1);
+							this.takeDamage(1);
+							
+							this.final2 = g;
+							
+							break;
+						}
+					}
+				}
+			}
+		};
+		
+		this.actionDraw = function(t, x, y) {
+			x += 12.5;
+			y += 12.5;
+			if (this.isRealAction) {
+				if (this.hits > 0) {
+					var totalTime = 45;
+					var pause = 30;
+					if (t < totalTime) {
+						var a = 0;
+						if (this.direction == "up") {
+							a = Math.PI * -0.5;
+						} else if (this.direction == "down") {
+							a = Math.PI * 0.5;
+						} else if (this.direction == "left") {
+							a = Math.PI;
+						}
+						
+						var start, end;
+						if (t < (totalTime - pause) / 2) {
+							start = 10;
+							end = this.final1 * 25 * (t / ((totalTime - pause) / 2));
+						} else if (t > (totalTime - pause) / 2 && t < totalTime / 2 + pause / 2) {
+							start = 10;
+							end = this.final1 * 25;
+							var na = a + Math.PI * 0.75 + rand(Math.PI * 0.5);
+							particles.push(new particle(x + Math.cos(a) * end, y + Math.sin(a) * end, 8 + rand(7), 10 + ran(7), {color: "rgba(200, 0, 0, " + (rand(0.4) + 0.25) + ")", shape: "circle", velocity: {mx: Math.cos(na) * 3, my: Math.sin(na) * 3}, end: "shrink"}));
+						} else {
+							start = 10 + (this.final1 * 25 - 10) * ((t - (totalTime / 2 + pause / 2)) / (totalTime / 2 - pause / 2));
+							end = this.final1 * 25;
+						}
+						
+						ctx.strokeStyle = "rgba(255, 50, 50, 0.6)";
+						ctx.lineWidth = 5 * sf;
+						ctx.beginPath();
+						ctx.moveTo((x + Math.cos(a) * start) * sf, (y + Math.sin(a) * start) * sf);
+						ctx.lineTo((x + Math.cos(a) * end) * sf, (y + Math.sin(a) * end) * sf);
+						ctx.stroke();
+						
+						if (this.hits > 1) {
+							var start, end;
+							if (t < (totalTime - pause) / 2) {
+								start = 10;
+								end = this.final1 * 25 * (t / ((totalTime - pause) / 2));
+							} else if (t > (totalTime - pause) / 2 && t < totalTime / 2 + pause / 2) {
+								start = 10;
+								end = this.final2 * 25;
+								var na = a + Math.PI * 0.8 + rand(Math.PI * 0.4);
+								particles.push(new particle(x + Math.cos(a) * end, y + Math.sin(a) * end, 6 + rand(5), 8 + ran(5), {color: "rgba(80, 250, 120, " + (rand(0.4) + 0.25) + ")", shape: "circle", velocity: {mx: Math.cos(na) * 3, my: Math.sin(na) * 3}, end: "shrink"}));
+							} else {
+								start = 10 + (this.final2 * 25 - 10) * ((t - (totalTime / 2 + pause / 2)) / (totalTime / 2 - pause / 2));
+								end = this.final2 * 25;
+							}
+							
+							ctx.strokeStyle = "rgba(80, 250, 120, 0.5)";
+							ctx.lineWidth = 2 * sf;
+							ctx.beginPath();
+							ctx.moveTo((x + Math.cos(a) * start) * sf, (y + Math.sin(a) * start) * sf);
+							ctx.lineTo((x + Math.cos(a) * end) * sf, (y + Math.sin(a) * end) * sf);
+							ctx.stroke();
+						}
+					}
+				}
+			}
+		}
+		
+		
+		
+	} else if (this.type == "jailbreak body") {
+		this.isComposite = true;
+		this.composite = [];
+		
+		this.hasCompositeHealth = false;
+		this.health = 2;
+		
+		this.hasCompositeInventory = false;
+		this.inventory = [];
+		this.inventorySize = 3;
+		
+		this.compositeDeath = function() {
+			var t = getCoordsOnPlatform(this.x, this.y);
+			t.platform.grid[t.x - 1][t.y - 1] = 0;
+		};
+		
+		this.hasRouting = true;
+		this.currentRouting = [];
+		this.routeLimit = 3;
+		if (this.direction == "up") {
+			this.origins = [{x: this.x - 1, y: this.y}, {x: this.x - 1, y: this.y - 1}, {x: this.x - 2, y: this.y - 1}, {x: this.x - 2, y: this.y}, {x: this.x - 2, y: this.y + 1}, {x: this.x - 1, y: this.y + 1}, {x: this.x, y: this.y}];
+			this.targets = [{x: this.x - 1, y: this.y}, {x: this.x - 1, y: this.y + 1}, {x: this.x, y: this.y + 1}, {x: this.x + 1, y: this.y + 1}, {x: this.x + 1, y: this.y}, {x: this.x, y: this.y}];
+		} else if (this.direction == "down") {
+			this.origins = [{x: this.x + 1, y: this.y}, {x: this.x + 1, y: this.y + 1}, {x: this.x + 2, y: this.y + 1}, {x: this.x + 2, y: this.y}, {x: this.x + 2, y: this.y - 1}, {x: this.x + 1, y: this.y - 1}, {x: this.x, y: this.y}];
+			this.targets = [{x: this.x + 1, y: this.y}, {x: this.x + 1, y: this.y - 1}, {x: this.x, y: this.y - 1}, {x: this.x - 1, y: this.y - 1}, {x: this.x - 1, y: this.y}, {x: this.x, y: this.y}];
+		} else if (this.direction == "left") {
+			this.origins = [{x: this.x, y: this.y + 1}, {x: this.x - 1, y: this.y + 1}, {x: this.x - 1, y: this.y + 2}, {x: this.x, y: this.y + 2}, {x: this.x + 1, y: this.y + 2}, {x: this.x + 1, y: this.y + 1}, {x: this.x, y: this.y}];
+			this.targets = [{x: this.x, y: this.y + 1}, {x: this.x + 1, y: this.y + 1}, {x: this.x + 1, y: this.y}, {x: this.x + 1, y: this.y - 1}, {x: this.x, y: this.y - 1}, {x: this.x, y: this.y}];
+		} else {
+			this.origins = [{x: this.x, y: this.y - 1}, {x: this.x + 1, y: this.y - 1}, {x: this.x + 1, y: this.y - 2}, {x: this.x, y: this.y - 2}, {x: this.x - 1, y: this.y - 2}, {x: this.x - 1, y: this.y - 1}, {x: this.x, y: this.y}];
+			this.targets = [{x: this.x, y: this.y - 1}, {x: this.x - 1, y: this.y - 1}, {x: this.x - 1, y: this.y}, {x: this.x - 1, y: this.y + 1}, {x: this.x, y: this.y + 1}, {x: this.x, y: this.y}];
+		}
+		
+		this.hasExpansionUpdate = true;
+	    this.expansionUpdate = function() {
+			if (this.direction == "up") {
+				this.origins = [{x: this.x - 1, y: this.y}, {x: this.x - 1, y: this.y - 1}, {x: this.x - 2, y: this.y - 1}, {x: this.x - 2, y: this.y}, {x: this.x - 2, y: this.y + 1}, {x: this.x - 1, y: this.y + 1}, {x: this.x, y: this.y}];
+				this.targets = [{x: this.x - 1, y: this.y}, {x: this.x - 1, y: this.y + 1}, {x: this.x, y: this.y + 1}, {x: this.x + 1, y: this.y + 1}, {x: this.x + 1, y: this.y}, {x: this.x, y: this.y}];
+			} else if (this.direction == "down") {
+				this.origins = [{x: this.x + 1, y: this.y}, {x: this.x + 1, y: this.y + 1}, {x: this.x + 2, y: this.y + 1}, {x: this.x + 2, y: this.y}, {x: this.x + 2, y: this.y - 1}, {x: this.x + 1, y: this.y - 1}, {x: this.x, y: this.y}];
+				this.targets = [{x: this.x + 1, y: this.y}, {x: this.x + 1, y: this.y - 1}, {x: this.x, y: this.y - 1}, {x: this.x - 1, y: this.y - 1}, {x: this.x - 1, y: this.y}, {x: this.x, y: this.y}];
+			} else if (this.direction == "left") {
+				this.origins = [{x: this.x, y: this.y + 1}, {x: this.x - 1, y: this.y + 1}, {x: this.x - 1, y: this.y + 2}, {x: this.x, y: this.y + 2}, {x: this.x + 1, y: this.y + 2}, {x: this.x + 1, y: this.y + 1}, {x: this.x, y: this.y}];
+				this.targets = [{x: this.x, y: this.y + 1}, {x: this.x + 1, y: this.y + 1}, {x: this.x + 1, y: this.y}, {x: this.x + 1, y: this.y - 1}, {x: this.x, y: this.y - 1}, {x: this.x, y: this.y}];
+			} else {
+				this.origins = [{x: this.x, y: this.y - 1}, {x: this.x + 1, y: this.y - 1}, {x: this.x + 1, y: this.y - 2}, {x: this.x, y: this.y - 2}, {x: this.x - 1, y: this.y - 2}, {x: this.x - 1, y: this.y - 1}, {x: this.x, y: this.y}];
+				this.targets = [{x: this.x, y: this.y - 1}, {x: this.x - 1, y: this.y - 1}, {x: this.x - 1, y: this.y}, {x: this.x - 1, y: this.y + 1}, {x: this.x, y: this.y + 1}, {x: this.x, y: this.y}];
+			}
+	    };
+		
+		
+		this.globalActions = 1;
+		
+		this.draw = function(x, y) {
+			x += 12.5;
+			y += 12.5;
+			if (this.composite.length < 2) {
+				console.log("finding!");
+				var a = 0;
+				var t1 = accessPoint(this.x + 1, this.y, this.level);
+				var t2 = accessPoint(this.x, this.y - 1, this.level);
+				if (this.direction == "up") {
+					a = Math.PI * -0.5;
+					var t1 = accessPoint(this.x, this.y - 1, this.level);
+					var t2 = accessPoint(this.x - 1, this.y, this.level);
+				} else if (this.direction == "down") {
+					a = Math.PI * 0.5;
+					var t1 = accessPoint(this.x, this.y + 1, this.level);
+					var t2 = accessPoint(this.x + 1, this.y, this.level);
+				} else if (this.direction == "left") {
+					a = Math.PI;
+					var t1 = accessPoint(this.x - 1, this.y, this.level);
+					var t2 = accessPoint(this.x, this.y + 1, this.level);
+				}
+				
+				if (t1.type == "jailbreak focus") {
+					this.composite.push(t1);
+				}
+				
+				if (t2.type == "jailbreak generator") {
+					this.composite.push(t2);
+				}
+			} else {
+			  	var a = 0;
+				if (this.direction == "up") {
+					a = Math.PI * -0.5;
+				} else if (this.direction == "down") {
+					a = Math.PI * 0.5;
+				} else if (this.direction == "left") {
+					a = Math.PI;
+				}
+			}
+			
+			var colors = ["rgb(170, 170, 170)", "rgb(170, 25, 25)"];
+			var shapes = [
+				[{x: 5, y: -12.5}, {x: 5, y: 5}, {x: -12.5, y: 5}, {x: -12.5, y: -5}, {x: -5, y: -5}, {x: -5, y: -12.5}],
+				[{x: 1.5, y: -12.5}, {x: 1.5, y: 1.5}, {x: -12.5, y: 1.5}, {x: -12.5, y: -1.5}, {x: -1.5, y: -1.5}, {x: -1.5, y: -12.5}]];
+			
+			var outlines = [
+				[{x: 5, y: -12.5}, {x: 5, y: 5}, {x: -12.5, y: 5}],
+				[{x: -5, y: -12.5}, {x: -5, y: -5}, {x: -12.5, y: -5}]];
+			
+			for(var l = 0; l < shapes.length; l++) {
+				ctx.fillStyle = colors[l];
+				ctx.beginPath();
+				for(var g = 0; g < shapes[l].length; g++) {
+					if (g == 0) {
+						ctx.moveTo((x + Math.cos(a + Math.PI * 0.5) * shapes[l][g].x + Math.cos(a + Math.PI) * shapes[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * shapes[l][g].x + Math.sin(a + Math.PI) * shapes[l][g].y) * sf);
+					} else {
+						ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * shapes[l][g].x + Math.cos(a + Math.PI) * shapes[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * shapes[l][g].x + Math.sin(a + Math.PI) * shapes[l][g].y) * sf);
+					}
+				}
+				ctx.fill();
+			}
+			
+			for(var l = 0; l < outlines.length; l++) {
+				ctx.lineWidth = 1 * sf;
+				ctx.strokeStyle = "rgb(100, 5, 5)";
+				ctx.beginPath();
+				for(var g = 0; g < outlines[l].length; g++) {
+					if (g == 0) {
+						ctx.moveTo((x + Math.cos(a + Math.PI * 0.5) * outlines[l][g].x + Math.cos(a + Math.PI) * outlines[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * outlines[l][g].x + Math.sin(a + Math.PI) * outlines[l][g].y) * sf);
+					} else {
+						ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * outlines[l][g].x + Math.cos(a + Math.PI) * outlines[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * outlines[l][g].x + Math.sin(a + Math.PI) * outlines[l][g].y) * sf);
+					}
+				}
+				ctx.stroke();
+			}
+			
+			ctx.fillStyle = "rgb(140, 0, 40)";
+			ctx.beginPath();
+			ctx.arc((x + Math.cos(a + Math.PI) * -7.5) * sf, (y + Math.sin(a + Math.PI) * -7.5) * sf, 4 * sf, a + Math.PI * 0.5, a + Math.PI * 1.5, false);
+			ctx.arc((x + Math.cos(a + Math.PI) * -7.5) * sf, (y + Math.sin(a + Math.PI) * -7.5) * sf, 2.5 * sf, a + Math.PI * 1.5, a + Math.PI * 0.5, true);
+			ctx.fill();
+			
+			ctx.beginPath();
+			ctx.arc((x + Math.cos(a + Math.PI * 0.5) * -5) * sf, (y + Math.sin(a + Math.PI * 0.5) * -5) * sf, 4 * sf, a, a + Math.PI, true);
+			ctx.arc((x + Math.cos(a + Math.PI * 0.5) * -5) * sf, (y + Math.sin(a + Math.PI * 0.5) * -5) * sf, 2.5 * sf, a + Math.PI, a, false);
+			ctx.fill();
+			
+			
+			ctx.strokeStyle = "rgb(90, 10, 25)";
+			ctx.lineWidth = 2 * sf;
+			ctx.beginPath();
+			ctx.arc((x + Math.cos(a + Math.PI * 0.5) * 5 + Math.cos(a + Math.PI) * -3.5) * sf, (y + Math.sin(a + Math.PI * 0.5) * 5 + Math.sin(a + Math.PI) * -3.5) * sf, 5 * sf, a, a + Math.PI, false);
+			ctx.stroke();
+			
+			ctx.strokeStyle = "rgb(200, 30, 60)";
+			ctx.lineWidth = 1 * sf;
+			ctx.beginPath();
+			ctx.arc((x + Math.cos(a + Math.PI * 0.5) * 5 + Math.cos(a + Math.PI) * -3.5) * sf, (y + Math.sin(a + Math.PI * 0.5) * 5 + Math.sin(a + Math.PI) * -3.5) * sf, 5 * sf, a, a + Math.PI, false);
+			ctx.stroke();
+			
+			
+			ctx.strokeStyle = "rgb(90, 80, 15)";
+			ctx.lineWidth = 2 * sf;
+			ctx.beginPath();
+			ctx.arc((x + Math.cos(a + Math.PI * 0.5) * -3.5 + Math.cos(a + Math.PI) * 5) * sf, (y + Math.sin(a + Math.PI * 0.5) * -3.5 + Math.sin(a + Math.PI) * 5) * sf, 5 * sf, a + Math.PI * 0.5, a + Math.PI * 1.5, false);
+			ctx.stroke();
+			
+			ctx.strokeStyle = "rgb(200, 180, 40)";
+			ctx.lineWidth = 1 * sf;
+			ctx.beginPath();
+			ctx.arc((x + Math.cos(a + Math.PI * 0.5) * -3.5 + Math.cos(a + Math.PI) * 5) * sf, (y + Math.sin(a + Math.PI * 0.5) * -3.5 + Math.sin(a + Math.PI) * 5) * sf, 5 * sf, a + Math.PI * 0.5, a + Math.PI * 1.5, false);
+			ctx.stroke();
+		};
+		
+		this.hasSot = true;
+		this.sot = function() {
+			this.globalActions = 2;
+			this.routeLimit = 3;
+			this.hasBeenChosen = false;
+		}
+		
+		this.hasAction = true;
+		this.hasBeenChosen = false;
+		this.action = function() {
+			if (this.globalActions > 0 || this.hasBeenChosen) {
+				if (!this.hasBeenChosen) {
+					this.hasBeenChosen = true;
+					this.globalActions --;
+					
+					if (this.composite[0]) {
+						this.composite[0].globalActions --;
+					}
+					
+					if (this.composite[1]) {
+						this.composite[1].globalActions --;
+					}
+				}
+				for (var gong = 0; gong < this.currentRouting.length; gong ++) {
+				this.routeLimit --;
+		        var c = this.currentRouting[gong];
+				//inp is the piece that is getting the item
+		        var inp = accessPoint(c.input.x, c.input.y);
+				//out is the piece that is giving the item
+		        var out = accessPoint(c.out.x, c.out.y);
+				var item = 0;
+				if (out) {
+					if (out.hasCompositeInventory) {
+						item = out.compositeSiphon();
+					} else if (out.inventory) {
+						if (out.inventory.length) {
+							item = out.inventory.pop();
+						}
+					}
+				}
+				console.log(item);
+				if (item && inp) {
+				  if (inp.inventory) {
+		          	if (inp.inventory.length < inp.inventorySize) {
+		          	  inp.pushItem(item);
+		          	}
+				  }
+		        }
+		      }
+			  this.currentRouting = [];
+		  }
+		};
+		
+		this.actionDraw = function(t, x, y) {
+			
+		};
+	} else if (this.type == "jailbreak generator") {
+		this.isComposite = true;
+		this.composite = [];
+		
+		this.hasCompositeHealth = false;
+		this.health = 3;
+		
+		this.hasCompositeInventory = false;
+		this.inventory = [];
+		this.inventorySize = 2;
+		
+		this.compositeDeath = function() {
+			var t = getCoordsOnPlatform(this.x, this.y);
+			t.platform.grid[t.x - 1][t.y - 1] = 0;
+		};
+		
+		this.hasRouting = true;
+		this.currentRouting = [];
+		this.routeLimit = 2;
+		this.origins = [{x: this.x, y: this.y}];
+		if (this.direction == "up") {
+			this.targets = [{x: this.x, y: this.y - 1}, {x: this.x - 1, y: this.y - 1}, {x: this.x - 1, y: this.y}, {x: this.x - 1, y: this.y + 1}, {x: this.x, y: this.y + 1}, {x: this.x - 1, y: this.y}];
+		} else if (this.direction == "down") {
+			this.targets = [{x: this.x, y: this.y + 1}, {x: this.x + 1, y: this.y + 1}, {x: this.x + 1, y: this.y}, {x: this.x + 1, y: this.y - 1}, {x: this.x, y: this.y - 1}, {x: this.x + 1, y: this.y}];
+		} else if (this.direction == "left") {
+			this.targets = [{x: this.x + 1, y: this.y}, {x: this.x + 1, y: this.y + 1}, {x: this.x, y: this.y + 1}, {x: this.x - 1, y: this.y + 1}, {x: this.x - 1, y: this.y}, {x: this.x, y: this.y + 1}];
+		} else {
+			this.targets = [{x: this.x - 1, y: this.y}, {x: this.x - 1, y: this.y - 1}, {x: this.x, y: this.y - 1}, {x: this.x + 1, y: this.y - 1}, {x: this.x + 1, y: this.y}, {x: this.x, y: this.y - 1}];
+		}
+		
+		this.hasExpansionUpdate = true;
+	    this.expansionUpdate = function() {
+			this.origins = [{x: this.x, y: this.y}];
+			if (this.direction == "up") {
+				this.targets = [{x: this.x, y: this.y - 1}, {x: this.x - 1, y: this.y - 1}, {x: this.x - 1, y: this.y}, {x: this.x - 1, y: this.y + 1}, {x: this.x, y: this.y + 1}, {x: this.x - 1, y: this.y}];
+			} else if (this.direction == "down") {
+				this.targets = [{x: this.x, y: this.y + 1}, {x: this.x + 1, y: this.y + 1}, {x: this.x + 1, y: this.y}, {x: this.x + 1, y: this.y - 1}, {x: this.x, y: this.y - 1}, {x: this.x + 1, y: this.y}];
+			} else if (this.direction == "left") {
+				this.targets = [{x: this.x + 1, y: this.y}, {x: this.x + 1, y: this.y + 1}, {x: this.x, y: this.y + 1}, {x: this.x - 1, y: this.y + 1}, {x: this.x - 1, y: this.y}, {x: this.x, y: this.y + 1}];
+			} else {
+				this.targets = [{x: this.x - 1, y: this.y}, {x: this.x - 1, y: this.y - 1}, {x: this.x, y: this.y - 1}, {x: this.x + 1, y: this.y - 1}, {x: this.x + 1, y: this.y}, {x: this.x, y: this.y - 1}];
+			}
+	    };
+		
+		this.globalActions = 1;
+		
+		this.draw = function(x, y) {
+			if (this.composite.length < 2) {
+				var a = 0;
+				var t1 = accessPoint(this.x + 1, this.y + 1);
+				var t2 = accessPoint(this.x, this.y + 1);
+				if (this.direction == "up") {
+					a = Math.PI * -0.5;
+					t1 = accessPoint(this.x + 1, this.y - 1);
+					t2 = accessPoint(this.x + 1, this.y);
+				} else if (this.direction == "down") {
+					a = Math.PI * 0.5;
+					t1 = accessPoint(this.x - 1, this.y + 1);
+					t2 = accessPoint(this.x - 1, this.y);
+				} else if (this.direction == "left") {
+					a = Math.PI;
+					t1 = accessPoint(this.x - 1, this.y - 1);
+					t2 = accessPoint(this.x, this.y - 1);
+				}
+				
+				if (t1.type == "jailbreak focus") {
+					this.composite.push(t1);
+				}
+				
+				if (t2.type == "jailbreak body") {
+					this.composite.push(t2);
+				}
+			} else {
+				var a = 0;
+				if (this.direction == "up") {
+					a = Math.PI * -0.5;
+				} else if (this.direction == "down") {
+					a = Math.PI * 0.5;
+				} else if (this.direction == "left") {
+					a = Math.PI;
+				}
+			}
+			
+			x += 12.5;
+			y += 12.5;
+			
+			ctx.strokeStyle = "rgb(60, 60, 60)";
+			ctx.lineWidth = 10 * sf;
+			ctx.beginPath();
+			ctx.moveTo((x + Math.cos(a + Math.PI * 0.5) * 10) * sf, (y + Math.sin(a + Math.PI * 0.5) * 10) * sf);
+			ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 12.5) * sf, (y + Math.sin(a + Math.PI * 0.5) * 12.5) * sf);
+			ctx.stroke();
+			
+			ctx.fillStyle = "rgb(220, 220, 220)";
+			ctx.beginPath();
+			ctx.arc(x * sf, y * sf, 11.5 * sf, 0, Math.PI * 2, false);
+			ctx.fill();
+			
+			ctx.strokeStyle = "rgb(20, 20, 20)";
+			ctx.lineWidth = 1.5 * sf;
+			ctx.beginPath();
+			ctx.arc(x * sf, y * sf, 11.5 * sf, 0, Math.PI * 2, false);
+			ctx.stroke();
+			
+			ctx.fillStyle = "rgb(35, 35, 35)";
+			var ta = Math.PI * (1/6) + a + Math.PI * 0.5;
+			for(var gilb = 0; gilb < 5; gilb ++) {
+				ctx.beginPath();
+				ctx.arc((x + Math.cos(ta) * 6.5) * sf, (y + Math.sin(ta) * 6.5) * sf, 2 * sf, 0, Math.PI * 2, false);
+				ctx.fill();
+				ta += Math.PI * (-1/3);
+			}
+			
+			ctx.beginPath();
+			ctx.moveTo(x * sf, y * sf);
+			ctx.arc(x * sf, y * sf, 11.5 * sf, (a + Math.PI * (1 - 1/16)), (a + Math.PI * (1 + 1/8)), false);
+			ctx.fill();
+		};
+		
+		this.hasSot = true;
+		this.sot = function() {
+			this.globalActions = 2;
+			this.routeLimit = 2;
+			this.hasBeenChosen = false;
+		}
+		
+		this.hasAction = true;
+		this.hasBeenChosen = false;
+		
+		this.action = function() {
+			if (this.hasBeenChosen || this.globalActions > 0) {
+				if (!this.hasBeenChosen) {
+					this.hasBeenChosen = true;
+					this.globalActions --;
+					
+					if (this.composite[0]) {
+						this.composite[0].globalActions --;
+						console.log("0 lost actions");
+					}
+					
+					if (this.composite[1]) {
+						this.composite[1].globalActions --;
+						console.log("1 lost actions");
+					}
+				}
+			
+				for(var g = 0; g < 2; g ++) {
+					if (this.inventory.length < this.inventorySize) {
+						this.inventory.push("energy");
+					}
+				}
+				
+				for (var gong = 0; gong < this.currentRouting.length; gong ++) {
+					this.routeLimit --;
+		        	var c = this.currentRouting[gong];
+					//inp is the piece that is getting the item
+		        	var inp = accessPoint(c.input.x, c.input.y);
+					//out is the piece that is giving the item
+		        	var out = accessPoint(c.out.x, c.out.y);
+					var item = 0;
+					if (out) {
+						if (out.hasCompositeInventory) {
+							item = out.compositeSiphon();
+						} else if (out.inventory) {
+							if (out.inventory.length) {
+								item = out.inventory.pop();
+							}
+						}
+					}
+					console.log(item);
+					if (item && inp) {
+					  if (inp.inventory) {
+		        	  	if (inp.inventory.length < inp.inventorySize) {
+		        	  	  inp.pushItem(item);
+		        	  	}
+					  }
+		        	}
+		        }
+			    this.currentRouting = [];
+			}
+		};
+		
+		this.actionDraw = function(t, x, y) {
+			
+		};
+	}
 };
 
 
 
 
 piece.prototype.takeDamage = function(dmg) {
-  console.log("this.type: " + this.type)
+  console.log(this.type + " taking " + dmg + " damage");
   this.hasBeenDamaged = true;
+  if (this.hasDamageModifier) {
+  	console.log("old: " + dmg);
+	  dmg = this.modifyDamage(dmg);
+	console.log("new: " + dmg);
+  }
   if (this.hasCompositeHealth) {
     console.log("holy fuck");
     this.compositeTakeDamage(dmg);
@@ -6331,11 +7670,11 @@ piece.prototype.takeDamage = function(dmg) {
 
 
 piece.prototype.die = function() {
-  if (this.type == "p1 base info" || this.type == "p1 base storage" || this.type == "p1 base expansion") {
+  if (this.type == "p1 base" || this.type == "p1 base storage" || this.type == "p1 base expansion") {
   	hasEndedGame = true;
 	winningPlayer = 2;
   }
-  if (this.type == "p2 base info" || this.type == "p2 base storage" || this.type == "p2 base expansion") {
+  if (this.type == "p2 base" || this.type == "p2 base storage" || this.type == "p2 base expansion") {
   	hasEndedGame = true;
 	winningPlayer = 1;
   }
@@ -6505,6 +7844,7 @@ var proj = function(x, y, dmg, type, level, other) {
   this.dmg = dmg;
   this.type = type;
   this.level = level;
+  this.other = other;
   if (other.height != undefined) {
     this.height = other.height;
   }
@@ -6571,6 +7911,127 @@ var proj = function(x, y, dmg, type, level, other) {
       }
       this.die();
     }
+  } else if (this.type == "mosquito") {
+  	if (this.target == undefined) {
+		this.target = this.other.target;
+	}
+	if (this.distance == undefined) {
+		this.distance = this.other.distance;
+	}
+	if (this.direction == undefined) {
+		this.direction = this.other.direction;
+	}
+	if (this.offset == undefined) {
+		this.offset = 0;
+	}
+	if (this.offsetTimer == undefined) {
+		this.offsetTimer = 0;
+	}
+	
+	this.draw = function() {
+	
+		this.offsetTimer ++;
+        if (this.offsetTimer <= 90) {
+          this.offset = rand(4.9) - 2.5;
+        } else {
+          this.offset += Math.pow(2.5, (-90 + this.offsetTimer) / 30);
+        }
+		
+	var a = 0;
+      if (this.direction == "up") {
+        a = Math.PI * -0.5;
+      } else if (this.direction == "down") {
+        a = Math.PI * 0.5;
+      } else if (this.direction == "left") {
+        a = Math.PI;
+      }
+      x = this.x + Math.cos(a) * this.offset;
+      y = this.y + Math.sin(a) * this.offset;
+      ctx.fillStyle = "rgb(200, 0, 0)";
+      ctx.beginPath();
+      ctx.moveTo((x + 12.5 + Math.cos(a) * 4.5) * sf, (y + 12.5 + Math.sin(a) * 4.5) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a + Math.PI * -0.5) * 8) * sf, (y + 12.5 + Math.sin(a + Math.PI * -0.5) * 8) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a + Math.PI * 0.5) * 8) * sf, (y + 12.5 + Math.sin(a + Math.PI * 0.5) * 8) * sf);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo((x + 12.5 + Math.cos(a) * -5.5 + Math.cos(a + Math.PI * 0.5) * 3.5) * sf, (y + 12.5 + Math.sin(a) * -5.5 + Math.sin(a + Math.PI * 0.5) * 3.5) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a) * -5.5 + Math.cos(a + Math.PI * -0.5) * 3.5) * sf, (y + 12.5 + Math.sin(a) * -5.5 + Math.sin(a + Math.PI * -0.5) * 3.5) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a) * -10) * sf, (y + 12.5 + Math.sin(a) * -10) * sf);
+      ctx.fill();
+      ctx.strokeStyle = "rgb(50, 50, 50)";
+      ctx.lineWidth = 1 * sf;
+      ctx.beginPath();
+      ctx.moveTo((x + 12.5 + Math.cos(a) * 4.5) * sf, (y + 12.5 + Math.sin(a) * 4.5) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a + Math.PI * -0.5) * 8) * sf, (y + 12.5 + Math.sin(a + Math.PI * -0.5) * 8) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a + Math.PI * 0.5) * 8) * sf, (y + 12.5 + Math.sin(a + Math.PI * 0.5) * 8) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a) * 4.5) * sf, (y + 12.5 + Math.sin(a) * 4.5) * sf);
+      ctx.stroke();
+      ctx.strokeStyle = "rgb(255, 255, 255)";
+      ctx.beginPath();
+      ctx.moveTo((x + 12.5 + Math.cos(a) * -5.5 + Math.cos(a + Math.PI * 0.5) * 3.5) * sf, (y + 12.5 + Math.sin(a) * -5.5 + Math.sin(a + Math.PI * 0.5) * 3.5) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a) * -5.5 + Math.cos(a + Math.PI * -0.5) * 3.5) * sf, (y + 12.5 + Math.sin(a) * -5.5 + Math.sin(a + Math.PI * -0.5) * 3.5) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a) * -10) * sf, (y + 12.5 + Math.sin(a) * -10) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a) * -5.5 + Math.cos(a + Math.PI * 0.5) * 3.5) * sf, (y + 12.5 + Math.sin(a) * -5.5 + Math.sin(a + Math.PI * 0.5) * 3.5) * sf);
+      ctx.stroke();
+
+
+
+
+      ctx.fillStyle = "rgb(180, 180, 180)";
+      ctx.beginPath();
+      ctx.moveTo((x + 12.5 + Math.cos(a) * 4.5 + Math.cos(a + Math.PI * -0.5) * 4.5) * sf, (y + 12.5 + Math.sin(a) * 4.5 + Math.sin(a + Math.PI * -0.5) * 4.5) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a) * 4.5 + Math.cos(a + Math.PI * 0.5) * 4.5) * sf, (y + 12.5 + Math.sin(a) * 4.5 + Math.sin(a + Math.PI * 0.5) * 4.5) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a) * -5.5 + Math.cos(a + Math.PI * 0.5) * 2.5) * sf, (y + 12.5 + Math.sin(a) * -5.5 + Math.sin(a + Math.PI * 0.5) * 2.5) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a) * -5.5 + Math.cos(a + Math.PI * -0.5) * 2.5) * sf, (y + 12.5 + Math.sin(a) * -5.5 + Math.sin(a + Math.PI * -0.5) * 2.5) * sf);
+      ctx.fill();
+      ctx.strokeStyle = "rgb(80, 80, 80)";
+      ctx.lineWidth = 1.6 * sf;
+      ctx.beginPath();
+      ctx.moveTo((x + 12.5 + Math.cos(a) * 4.5 + Math.cos(a + Math.PI * -0.5) * 4.5) * sf, (y + 12.5 + Math.sin(a) * 4.5 + Math.sin(a + Math.PI * -0.5) * 4.5) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a) * 4.5 + Math.cos(a + Math.PI * 0.5) * 4.5) * sf, (y + 12.5 + Math.sin(a) * 4.5 + Math.sin(a + Math.PI * 0.5) * 4.5) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a) * -5.5 + Math.cos(a + Math.PI * 0.5) * 2.5) * sf, (y + 12.5 + Math.sin(a) * -5.5 + Math.sin(a + Math.PI * 0.5) * 2.5) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a) * -5.5 + Math.cos(a + Math.PI * -0.5) * 2.5) * sf, (y + 12.5 + Math.sin(a) * -5.5 + Math.sin(a + Math.PI * -0.5) * 2.5) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a) * 4.5 + Math.cos(a + Math.PI * -0.5) * 4.5) * sf, (y + 12.5 + Math.sin(a) * 4.5 + Math.sin(a + Math.PI * -0.5) * 4.5) * sf);
+      ctx.stroke();
+	  
+      ctx.fillStyle = "rgb(200, 0, 0)";
+      ctx.beginPath();
+      ctx.moveTo((x + 12.5 + Math.cos(a) * 4.5 + Math.cos(a + Math.PI * -0.5) * 2.5) * sf, (y + 12.5 + Math.sin(a) * 4.5 + Math.sin(a + Math.PI * -0.5) * 2.5) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a) * 4.5 + Math.cos(a + Math.PI * 0.5) * 2.5) * sf, (y + 12.5 + Math.sin(a) * 4.5 + Math.sin(a + Math.PI * 0.5) * 2.5) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a) * 7.5 + Math.cos(a + Math.PI * 0.5) * 4.5) * sf, (y + 12.5 + Math.sin(a) * 7.5 + Math.sin(a + Math.PI * 0.5) * 4.5) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a) * 10.5) * sf, (y + 12.5 + Math.sin(a) * 10.5) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a) * 7.5 + Math.cos(a + Math.PI * -0.5) * 4.5) * sf, (y + 12.5 + Math.sin(a) * 7.5 + Math.sin(a + Math.PI * -0.5) * 4.5) * sf);
+      ctx.fill();
+      ctx.strokeStyle = "rgb(0, 0, 0)";
+      ctx.lineWidth = 1.5 * sf;
+      ctx.beginPath();
+      ctx.moveTo((x + 12.5 + Math.cos(a) * 4.5 + Math.cos(a + Math.PI * -0.5) * 2.5) * sf, (y + 12.5 + Math.sin(a) * 4.5 + Math.sin(a + Math.PI * -0.5) * 2.5) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a) * 4.5 + Math.cos(a + Math.PI * 0.5) * 2.5) * sf, (y + 12.5 + Math.sin(a) * 4.5 + Math.sin(a + Math.PI * 0.5) * 2.5) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a) * 7.5 + Math.cos(a + Math.PI * 0.5) * 4.5) * sf, (y + 12.5 + Math.sin(a) * 7.5 + Math.sin(a + Math.PI * 0.5) * 4.5) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a) * 10.5) * sf, (y + 12.5 + Math.sin(a) * 10.5) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a) * 7.5 + Math.cos(a + Math.PI * -0.5) * 4.5) * sf, (y + 12.5 + Math.sin(a) * 7.5 + Math.sin(a + Math.PI * -0.5) * 4.5) * sf);
+      ctx.lineTo((x + 12.5 + Math.cos(a) * 4.5 + Math.cos(a + Math.PI * -0.5) * 2.5) * sf, (y + 12.5 + Math.sin(a) * 4.5 + Math.sin(a + Math.PI * -0.5) * 2.5) * sf);
+      ctx.stroke();
+	
+	if (this.offset >= this.distance) {
+		this.target.takeDamage(this.dmg);
+		this.die();
+		for(var gong = 0; gong < 30; gong ++) {
+            var na = rand(Math.PI * 2);
+            var speed = 1 + rand(1.5);
+            particles.push(new particle(x + 12.5 + Math.cos(na) * 12.5, y + 12.5 + Math.sin(na) * 12.5, 10 + ran(8), 30 + ran(15), {color: "rgba(0, 0, 0, " + (rand(0.4) + 0.25) + ")", shape: "circle", velocity: {mx: Math.cos(na) * speed, my: Math.sin(na) * speed}}));
+            var na = rand(Math.PI * 2);
+            var speed = 3 + rand(2.5);
+            particles.push(new particle(x + 12.5 + Math.cos(na) * 12.5, y + 12.5 + Math.sin(na) * 12.5, 4 + ran(5), 20 + ran(10), {color: "rgba(255, " + ran(255) + ", 0, " + (rand(0.25) + 0.75) + ")", shape: "circle", velocity: {mx: Math.cos(na) * speed, my: Math.sin(na) * speed}}));
+          }
+	}
+	var na = a + Math.PI * 0.65 + rand(Math.PI * 0.7);
+        var speed = 1 + rand(1.5);
+        particles.push(new particle(x + 12.5 + Math.cos(na) * 12.5, y + 12.5 + Math.sin(na) * 12.5, 10 + ran(8), 30 + ran(15), {color: "rgba(0, 0, 0, " + (rand(0.4) + 0.25) + ")", shape: "circle", velocity: {mx: Math.cos(na) * speed, my: Math.sin(na) * speed}}));
+        var na = a + Math.PI * 0.75 + rand(Math.PI * 0.5);
+        var speed = 3 + rand(2.5);
+        particles.push(new particle(x + 12.5 + Math.cos(na) * 12.5, y + 12.5 + Math.sin(na) * 12.5, 4 + ran(5), 20 + ran(10), {color: "rgba(255, " + ran(255) + ", 0, " + (rand(0.25) + 0.75) + ")", shape: "circle", velocity: {mx: Math.cos(na) * speed, my: Math.sin(na) * speed}}));
+	}
   }
 };
 
@@ -6771,6 +8232,9 @@ var endTurn = function() {
               if (platforms[i].grid[j][k].hasEot) {
                 platforms[i].grid[j][k].hasDoneEot = false;
               }
+			  if (platforms[i].grid[j][k].hasSot) {
+			  	platforms[i].grid[j][k].sot();
+			  }
               if (platforms[i].grid[j][k].isRepackaging) {
                 if (platforms[i].grid[j][k].player == 1) {
                   p = p1;
@@ -8130,7 +9594,15 @@ sf);
       }
   } else if (type == "woodcutter saw") {
     var r = 10;
-      var a = Math.PI * -0.5;
+	  if (rotation == "up") { 
+      	var a = Math.PI * -0.5;
+	  } else if (rotation == "down") {
+	  	var a = Math.PI * 0.5;
+	  } else if (rotation == "left") {
+		var a = Math.PI;
+  	  } else {
+	  	var a = 0;
+	  }
 
       ctx.strokeStyle = "rgba(140, 140, 140, 0.5)";
       ctx.lineWidth = r * 2 * sf;
@@ -8219,7 +9691,17 @@ sf);
       ctx.fillRect(x * sf, y * sf, 25 * sf, 25 * sf);
       ctx.strokeStyle = "rgba(100, 5, 2.5, 0.5)";
       ctx.lineWidth = 1.5 * sf;
-      var a = Math.PI * -0.5;
+	  
+      if (rotation == "up") { 
+      	var a = Math.PI * -0.5;
+	  } else if (rotation == "down") {
+	  	var a = Math.PI * 0.5;
+	  } else if (rotation == "left") {
+		var a = Math.PI;
+  	  } else {
+	  	var a = 0;
+	  }
+	  
       var val = Math.sqrt(2);
       ctx.beginPath();
       ctx.moveTo((x + 12.5 + Math.cos(a + Math.PI * 0.25) * 12.5 * val) * sf, (y + 12.5 + Math.sin(a + Math.PI * 0.25) * 12.5 * val) * sf);
@@ -8347,6 +9829,351 @@ sf);
       ctx.moveTo((x + 12.5 + Math.cos(a) * 12.5 + Math.cos(a + Math.PI * -0.5) * 12.5) * sf, (y + 12.5 + Math.sin(a) * 12.5 + Math.sin(a + Math.PI * -0.5) * 12.5) * sf);
       ctx.lineTo((x + 12.5 + Math.cos(a) * 12.5 + Math.cos(a + Math.PI * 0.5) * 12.5) * sf, (y + 12.5 + Math.sin(a) * 12.5 + Math.sin(a + Math.PI * 0.5) * 12.5) * sf);
       ctx.stroke();
+  } else if (type == "perfect main") {
+  		  x += 12.5;
+		  y += 12.5;
+		  var a = 0;
+		  if (rotation == "up") {
+		  	a = Math.PI * -0.5;
+		  } else if (rotation == "down") {
+		  	a = Math.PI * 0.5;
+		  } else if (rotation == "left") {
+		  	a = Math.PI;
+		  }
+		  ctx.fillStyle = "rgba(14, 123, 22, 0.5)";
+		  ctx.lineWidth = 1.5 * sf;
+		  ctx.beginPath();
+		  ctx.moveTo((x + Math.cos(a) * 8.5) * sf, (y + Math.sin(a) * 8.5) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 12.5) * sf, (y + Math.sin(a + Math.PI * 0.5) * 12.5) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI) * 8.5) * sf, (y + Math.sin(a + Math.PI) * 8.5) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 1.5) * 12.5) * sf, (y + Math.sin(a + Math.PI * 1.5) * 12.5) * sf);
+		  ctx.fill();
+		  
+		  ctx.beginPath();
+		  //ups
+		  ctx.moveTo((x + Math.cos(a + Math.PI * -0.5) * 37.5 + Math.cos(a) * 7) * sf, (y + Math.sin(a + Math.PI * -0.5) * 37.5 + Math.sin(a) * 7) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 33.5 + Math.cos(a) * 3) * sf, (y + Math.sin(a + Math.PI * -0.5) * 33.5 + Math.sin(a) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 33.5 + Math.cos(a) * 3) * sf, (y + Math.sin(a + Math.PI * 0.5) * 33.5 + Math.sin(a) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 37.5 + Math.cos(a) * 7) * sf, (y + Math.sin(a + Math.PI * 0.5) * 37.5 + Math.sin(a) * 7) * sf);
+		  //downs
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 37.5 + Math.cos(a + Math.PI) * 7) * sf, (y + Math.sin(a + Math.PI * 0.5) * 37.5 + Math.sin(a + Math.PI) * 7) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 33.5 + Math.cos(a + Math.PI) * 3) * sf, (y + Math.sin(a + Math.PI * 0.5) * 33.5 + Math.sin(a + Math.PI) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 33.5 + Math.cos(a + Math.PI) * 3) * sf, (y + Math.sin(a + Math.PI * -0.5) * 33.5 + Math.sin(a + Math.PI) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 37.5 + Math.cos(a + Math.PI) * 7) * sf, (y + Math.sin(a + Math.PI * -0.5) * 37.5 + Math.sin(a + Math.PI) * 7) * sf);
+		  
+		  ctx.fill();
+		  
+		  //outline:
+		  
+		  ctx.lineWidth = 1.25 * sf;
+		  ctx.strokeStyle = "rgba(0, 0, 40, 0.5)";
+		  ctx.beginPath();
+		  //ups
+		  ctx.moveTo((x + Math.cos(a + Math.PI * -0.5) * 37.5 + Math.cos(a) * 7) * sf, (y + Math.sin(a + Math.PI * -0.5) * 37.5 + Math.sin(a) * 7) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 33.5 + Math.cos(a) * 3) * sf, (y + Math.sin(a + Math.PI * -0.5) * 33.5 + Math.sin(a) * 3) * sf);
+		  
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 1.5) * 7.5 + Math.cos(a) * 3) * sf, (y + Math.sin(a + Math.PI * 1.5) * 7.5 + Math.sin(a) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a) * 8.5) * sf, (y + Math.sin(a) * 8.5) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 7.5 + Math.cos(a) * 3) * sf, (y + Math.sin(a + Math.PI * 0.5) * 7.5 + Math.sin(a) * 3) * sf);
+		  
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 33.5 + Math.cos(a) * 3) * sf, (y + Math.sin(a + Math.PI * 0.5) * 33.5 + Math.sin(a) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 37.5 + Math.cos(a) * 7) * sf, (y + Math.sin(a + Math.PI * 0.5) * 37.5 + Math.sin(a) * 7) * sf);
+		  //downs
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 37.5 + Math.cos(a + Math.PI) * 7) * sf, (y + Math.sin(a + Math.PI * 0.5) * 37.5 + Math.sin(a + Math.PI) * 7) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 33.5 + Math.cos(a + Math.PI) * 3) * sf, (y + Math.sin(a + Math.PI * 0.5) * 33.5 + Math.sin(a + Math.PI) * 3) * sf);
+		  
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 7.5 + Math.cos(a + Math.PI) * 3) * sf, (y + Math.sin(a + Math.PI * 0.5) * 7.5 + Math.sin(a + Math.PI) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI) * 8.5) * sf, (y + Math.sin(a + Math.PI) * 8.5) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 1.5) * 7.5 + Math.cos(a + Math.PI) * 3) * sf, (y + Math.sin(a + Math.PI * 1.5) * 7.5 + Math.sin(a + Math.PI) * 3) * sf);
+		  
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 33.5 + Math.cos(a + Math.PI) * 3) * sf, (y + Math.sin(a + Math.PI * -0.5) * 33.5 + Math.sin(a + Math.PI) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 37.5 + Math.cos(a + Math.PI) * 7) * sf, (y + Math.sin(a + Math.PI * -0.5) * 37.5 + Math.sin(a + Math.PI) * 7) * sf);
+		  
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 37.5 + Math.cos(a) * 7) * sf, (y + Math.sin(a + Math.PI * -0.5) * 37.5 + Math.sin(a) * 7) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 33.5 + Math.cos(a) * 3) * sf, (y + Math.sin(a + Math.PI * -0.5) * 33.5 + Math.sin(a) * 3) * sf);
+		  
+		  ctx.stroke();
+		  
+	  	  ctx.fillStyle = "rgba(40, 33, 152, 0.5)";
+		  ctx.beginPath();
+		  ctx.moveTo((x + Math.cos(a) * 5.6) * sf, (y + Math.sin(a) * 5.6) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 8) * sf, (y + Math.sin(a + Math.PI * 0.5) * 8) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI) * 5.6) * sf, (y + Math.sin(a + Math.PI) * 5.6) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 1.5) * 8) * sf, (y + Math.sin(a + Math.PI * 1.5) * 8) * sf);
+		  ctx.fill();
+  } else if (type == "force converter") {
+	x += 12.5;
+	y += 12.5;
+  	var a = 0;
+	if (rotation == "up") {
+		a = Math.PI * -0.5;
+	} else if (rotation == "down") {
+		a = Math.PI * 0.5;
+	} else if (rotation == "left") {
+		a = Math.PI;
+	}
+	
+	var pes = [
+		{x: -2.5, y: -2.5}, {x: -7.5, y: -5.5}, {x: -7.5, y: -9}, {x: -5, y: -12.5}, {x: -7.5, y: -12.5}, {x: -10, y: -10}, {x: -10, y: -5}, {x: -5, y: 0},
+		{x: -10, y: 5}, {x: -10, y: 10}, {x: -7.5, y: 12.5}, {x: -5, y: 12.5}, {x: -7.5, y: 9}, {x: -7.5, y: 5.5}, {x: -2.5, y: 2.5},
+		{x: 2.5, y: 2.5}, {x: 7.5, y: 5.5}, {x: 7.5, y: 9}, {x: 5, y: 12.5}, {x: 7.5, y: 12.5}, {x: 10, y: 10}, {x: 10, y: 5}, {x: 5, y: 0},
+		{x: 10, y: -5}, {x: 10, y: -10}, {x: 7.5, y: -12.5}, {x: 5, y: -12.5}, {x: 7.5, y: -9}, {x: 7.5, y: -5.5}, {x: 2.5, y: -2.5}];
+	
+	ctx.fillStyle = "rgba(50, 100, 200, 0.6)";
+	ctx.beginPath();
+	for(var g = 0; g < pes.length; g++) {
+		if (g == 0) {
+			ctx.moveTo((x + Math.cos(a + Math.PI * -0.5) * pes[g].x + Math.cos(a) * pes[g].y) * sf, (y + Math.sin(a + Math.PI * -0.5) * pes[g].x + Math.sin(a) * pes[g].y) * sf);
+		} else {
+			ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * pes[g].x + Math.cos(a) * pes[g].y) * sf, (y + Math.sin(a + Math.PI * -0.5) * pes[g].x + Math.sin(a) * pes[g].y) * sf);
+		}
+		//ctx.arc((x + pes[g].x) * sf, (y + pes[g].y) * sf, 1 * sf, 0, Math.PI * 2, false);
+	}
+	ctx.fill();
+	
+	var sout = 12;
+	var sin = 3.5 * Math.sqrt(2);
+	
+	ctx.fillStyle = "rgba(170, 150, 40, 0.5)";
+	ctx.beginPath();
+	for(var g = 0; g < 8; g ++) {
+		var d = 0;
+		if (g % 2 == 0) {
+			d = sout;
+		} else {
+			d = sin;
+		}
+		if (g == 0) {
+			ctx.moveTo((x + Math.cos(a + Math.PI * -0.25 * g) * d) * sf, (y + Math.sin(a + Math.PI * -0.25 * g) * d) * sf);
+		} else {
+			ctx.lineTo((x + Math.cos(a + Math.PI * -0.25 * g) * d) * sf, (y + Math.sin(a + Math.PI * -0.25 * g) * d) * sf);
+		}
+	}
+	ctx.fill();
+	
+	var sideoff = -9;
+	var long = 8;
+	var short = 2.5;
+	ctx.fillStyle = "rgba(20, 60, 60, 0.5)";
+	ctx.beginPath();
+	ctx.moveTo((x + Math.cos(a + Math.PI * -0.5) * sideoff + Math.cos(a) * long) * sf, (y + Math.sin(a + Math.PI * -0.5) * sideoff + Math.sin(a) * long) * sf);
+	ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * (sideoff - short)) * sf, (y + Math.sin(a + Math.PI * -0.5) * (sideoff - short)) * sf);
+	ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * sideoff + Math.cos(a) * -long) * sf, (y + Math.sin(a + Math.PI * -0.5) * sideoff + Math.sin(a) * -long) * sf);
+	ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * (sideoff + short)) * sf, (y + Math.sin(a + Math.PI * -0.5) * (sideoff + short)) * sf);
+	ctx.fill();
+	
+	sideoff = 9;
+	ctx.beginPath();
+	ctx.moveTo((x + Math.cos(a + Math.PI * -0.5) * sideoff + Math.cos(a) * long) * sf, (y + Math.sin(a + Math.PI * -0.5) * sideoff + Math.sin(a) * long) * sf);
+	ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * (sideoff - short)) * sf, (y + Math.sin(a + Math.PI * -0.5) * (sideoff - short)) * sf);
+	ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * sideoff + Math.cos(a) * -long) * sf, (y + Math.sin(a + Math.PI * -0.5) * sideoff + Math.sin(a) * -long) * sf);
+	ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * (sideoff + short)) * sf, (y + Math.sin(a + Math.PI * -0.5) * (sideoff + short)) * sf);
+	ctx.fill();
+	
+	ctx.fillStyle = "rgba(10, 30, 30, 0.5)";
+	sideoff = 0;
+	long = 10;
+	short = 3.5;
+	ctx.beginPath();
+	ctx.moveTo((x + Math.cos(a + Math.PI * -0.5) * sideoff + Math.cos(a) * long) * sf, (y + Math.sin(a + Math.PI * -0.5) * sideoff + Math.sin(a) * long) * sf);
+	ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * (sideoff - short)) * sf, (y + Math.sin(a + Math.PI * -0.5) * (sideoff - short)) * sf);
+	ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * sideoff + Math.cos(a) * -long) * sf, (y + Math.sin(a + Math.PI * -0.5) * sideoff + Math.sin(a) * -long) * sf);
+	ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * (sideoff + short)) * sf, (y + Math.sin(a + Math.PI * -0.5) * (sideoff + short)) * sf);
+	ctx.fill();
+  } else if (type == "jailbreak focus") {
+  	x += 12.5;
+	y += 12.5;
+	
+	var a = 0;
+	if (rotation == "up") {
+		a = Math.PI * -0.5;
+	} else if (rotation == "down") {
+		a = Math.PI * 0.5;
+	} else if (rotation == "left") {
+		a = Math.PI;
+	}
+	
+	var colors = ["rgba(180, 180, 180, 0.5)", "rgba(255, 30, 20, 0.5)", "rgba(200, 10, 50, 0.5)", "rgba(150, 0, 60, 0.5)", "rgba(220, 30, 10, 0.5)", "rgba(255, 80, 50, 0.5)", "rgba(185, 15, 30, 0.5)"];
+	var shapes = [
+		[{x: 4, y: 10}, {x: 5, y: 12.5}, {x: -5, y: 12.5}, {x: -4, y: 10}],
+		[{x: 0, y: -11.5}, {x: -10, y: 0}, {x: -4, y: -1}, {x: 0, y: -3.5}],
+		[{x: 0, y: -11.5}, {x: 10, y: 0}, {x: 4, y: -1}, {x: 0, y: -3.5}],
+		[{x: 4, y: -1}, {x: 10, y: 0}, {x: 4, y: 10}, {x: 0, y: 5}],
+		[{x: -4, y: -1}, {x: -10, y: 0}, {x: -4, y: 10}, {x: 0, y: 5}],
+		[{x: 0, y: -3.5}, {x: 4, y: -1}, {x: 0, y: 5}, {x: -4, y: -1}],
+		[{x: 0, y: 5}, {x: 4, y: 10}, {x: -4, y: 10}]];
+	
+	var outlines = [[{x: 0, y: -11.5}, {x: 10, y: 0}, {x: 4, y: 10}, {x: -4, y: 10}, {x: -10, y: 0}, {x: 0, y: -11.5}, {x: 10, y: 0}],
+		[{x: 0, y: -3.5}, {x: 4, y: -1}, {x: 0, y: 5}, {x: -4, y: -1}, {x: 0, y: -3.5}, {x: 4, y: -1}],
+		[{x: 0, y: -11.5}, {x: 0, y: -3.5}],
+		[{x: 4, y: -1}, {x: 10, y: 0}],
+		[{x: 0, y: 5}, {x: 4, y: 10}],
+		[{x: 0, y: 5}, {x: -4, y: 10}],
+		[{x: -4, y: -1}, {x: -10, y: 0}],
+		[{x: 4, y: 10}, {x: 5, y: 12.5}],
+		[{x: -4, y: 10}, {x: -5, y: 12.5}]];
+	
+	
+	for(var l = 0; l < shapes.length; l++) {
+		ctx.fillStyle = colors[l];
+		ctx.beginPath();
+		for(var g = 0; g < shapes[l].length; g++) {
+			if (g == 0) {
+				ctx.moveTo((x + Math.cos(a + Math.PI * 0.5) * shapes[l][g].x + Math.cos(a + Math.PI) * shapes[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * shapes[l][g].x + Math.sin(a + Math.PI) * shapes[l][g].y) * sf);
+			} else {
+				ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * shapes[l][g].x + Math.cos(a + Math.PI) * shapes[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * shapes[l][g].x + Math.sin(a + Math.PI) * shapes[l][g].y) * sf);
+			}
+		}
+		ctx.fill();
+	}
+	
+	for(var l = 0; l < outlines.length; l++) {
+		ctx.lineWidth = 1 * sf;
+		ctx.strokeStyle = "rgba(100, 5, 5)";
+		ctx.beginPath();
+		for(var g = 0; g < outlines[l].length; g++) {
+			if (g == 0) {
+				ctx.moveTo((x + Math.cos(a + Math.PI * 0.5) * outlines[l][g].x + Math.cos(a + Math.PI) * outlines[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * outlines[l][g].x + Math.sin(a + Math.PI) * outlines[l][g].y) * sf);
+			} else {
+				ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * outlines[l][g].x + Math.cos(a + Math.PI) * outlines[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * outlines[l][g].x + Math.sin(a + Math.PI) * outlines[l][g].y) * sf);
+			}
+		}
+		ctx.stroke();
+	}
+  } else if (type == "jailbreak body") {
+  	x += 12.5;
+	y += 12.5;
+	
+  	var a = 0;
+	if (rotation == "up") {
+		a = Math.PI * -0.5;
+	} else if (rotation == "down") {
+		a = Math.PI * 0.5;
+	} else if (rotation == "left") {
+		a = Math.PI;
+	}
+	
+	var colors = ["rgba(170, 170, 170, 0.5)", "rgba(170, 25, 25, 0.5)"];
+	var shapes = [
+		[{x: 5, y: -12.5}, {x: 5, y: 5}, {x: -12.5, y: 5}, {x: -12.5, y: -5}, {x: -5, y: -5}, {x: -5, y: -12.5}],
+		[{x: 1.5, y: -12.5}, {x: 1.5, y: 1.5}, {x: -12.5, y: 1.5}, {x: -12.5, y: -1.5}, {x: -1.5, y: -1.5}, {x: -1.5, y: -12.5}]];
+	
+	var outlines = [
+		[{x: 5, y: -12.5}, {x: 5, y: 5}, {x: -12.5, y: 5}],
+		[{x: -5, y: -12.5}, {x: -5, y: -5}, {x: -12.5, y: -5}]];
+	
+	for(var l = 0; l < shapes.length; l++) {
+		ctx.fillStyle = colors[l];
+		ctx.beginPath();
+		for(var g = 0; g < shapes[l].length; g++) {
+			if (g == 0) {
+				ctx.moveTo((x + Math.cos(a + Math.PI * 0.5) * shapes[l][g].x + Math.cos(a + Math.PI) * shapes[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * shapes[l][g].x + Math.sin(a + Math.PI) * shapes[l][g].y) * sf);
+			} else {
+				ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * shapes[l][g].x + Math.cos(a + Math.PI) * shapes[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * shapes[l][g].x + Math.sin(a + Math.PI) * shapes[l][g].y) * sf);
+			}
+		}
+		ctx.fill();
+	}
+	
+	for(var l = 0; l < outlines.length; l++) {
+		ctx.lineWidth = 1 * sf;
+		ctx.strokeStyle = "rgba(100, 5, 5, 0.5)";
+		ctx.beginPath();
+		for(var g = 0; g < outlines[l].length; g++) {
+			if (g == 0) {
+				ctx.moveTo((x + Math.cos(a + Math.PI * 0.5) * outlines[l][g].x + Math.cos(a + Math.PI) * outlines[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * outlines[l][g].x + Math.sin(a + Math.PI) * outlines[l][g].y) * sf);
+			} else {
+				ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * outlines[l][g].x + Math.cos(a + Math.PI) * outlines[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * outlines[l][g].x + Math.sin(a + Math.PI) * outlines[l][g].y) * sf);
+			}
+		}
+		ctx.stroke();
+	}
+	
+	ctx.fillStyle = "rgba(140, 0, 40, 0.5)";
+	ctx.beginPath();
+	ctx.arc((x + Math.cos(a + Math.PI) * -7.5) * sf, (y + Math.sin(a + Math.PI) * -7.5) * sf, 4 * sf, a + Math.PI * 0.5, a + Math.PI * 1.5, false);
+	ctx.arc((x + Math.cos(a + Math.PI) * -7.5) * sf, (y + Math.sin(a + Math.PI) * -7.5) * sf, 2.5 * sf, a + Math.PI * 1.5, a + Math.PI * 0.5, true);
+	ctx.fill();
+	
+	ctx.beginPath();
+	ctx.arc((x + Math.cos(a + Math.PI * 0.5) * -5) * sf, (y + Math.sin(a + Math.PI * 0.5) * -5) * sf, 4 * sf, a, a + Math.PI, true);
+	ctx.arc((x + Math.cos(a + Math.PI * 0.5) * -5) * sf, (y + Math.sin(a + Math.PI * 0.5) * -5) * sf, 2.5 * sf, a + Math.PI, a, false);
+	ctx.fill();
+	
+	
+	ctx.strokeStyle = "rgba(90, 10, 25, 0.5)";
+	ctx.lineWidth = 2 * sf;
+	ctx.beginPath();
+	ctx.arc((x + Math.cos(a + Math.PI * 0.5) * 5 + Math.cos(a + Math.PI) * -3.5) * sf, (y + Math.sin(a + Math.PI * 0.5) * 5 + Math.sin(a + Math.PI) * -3.5) * sf, 5 * sf, a, a + Math.PI, false);
+	ctx.stroke();
+	
+	ctx.strokeStyle = "rgba(200, 30, 60, 0.5)";
+	ctx.lineWidth = 1 * sf;
+	ctx.beginPath();
+	ctx.arc((x + Math.cos(a + Math.PI * 0.5) * 5 + Math.cos(a + Math.PI) * -3.5) * sf, (y + Math.sin(a + Math.PI * 0.5) * 5 + Math.sin(a + Math.PI) * -3.5) * sf, 5 * sf, a, a + Math.PI, false);
+	ctx.stroke();
+	
+	
+	ctx.strokeStyle = "rgba(90, 80, 15, 0.5)";
+	ctx.lineWidth = 2 * sf;
+	ctx.beginPath();
+	ctx.arc((x + Math.cos(a + Math.PI * 0.5) * -3.5 + Math.cos(a + Math.PI) * 5) * sf, (y + Math.sin(a + Math.PI * 0.5) * -3.5 + Math.sin(a + Math.PI) * 5) * sf, 5 * sf, a + Math.PI * 0.5, a + Math.PI * 1.5, false);
+	ctx.stroke();
+	
+	ctx.strokeStyle = "rgba(200, 180, 40, 0.5)";
+	ctx.lineWidth = 1 * sf;
+	ctx.beginPath();
+	ctx.arc((x + Math.cos(a + Math.PI * 0.5) * -3.5 + Math.cos(a + Math.PI) * 5) * sf, (y + Math.sin(a + Math.PI * 0.5) * -3.5 + Math.sin(a + Math.PI) * 5) * sf, 5 * sf, a + Math.PI * 0.5, a + Math.PI * 1.5, false);
+	ctx.stroke();
+  } else if (type == "jailbreak generator") {
+	var a = 0;
+	if (rotation == "up") {
+		a = Math.PI * -0.5;
+	} else if (rotation == "down") {
+		a = Math.PI * 0.5;
+	} else if (rotation == "left") {
+		a = Math.PI;
+	}
+	
+	x += 12.5;
+	y += 12.5;
+	
+	ctx.strokeStyle = "rgba(60, 60, 60, 0.5)";
+	ctx.lineWidth = 10 * sf;
+	ctx.beginPath();
+	ctx.moveTo((x + Math.cos(a + Math.PI * 0.5) * 10) * sf, (y + Math.sin(a + Math.PI * 0.5) * 10) * sf);
+	ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 12.5) * sf, (y + Math.sin(a + Math.PI * 0.5) * 12.5) * sf);
+	ctx.stroke();
+	
+	ctx.fillStyle = "rgba(60, 60, 60, 0.5)";
+	ctx.beginPath();
+	ctx.arc((x + Math.cos(a + Math.PI * 0.5) * 11.5) * sf, (y + Math.sin(a + Math.PI * 0.5) * 11.5) * sf, 5 * sf, 0, Math.PI * 2, false);
+	ctx.fill();
+	
+	ctx.fillStyle = "rgba(220, 220, 220, 0.5)";
+	ctx.beginPath();
+	ctx.arc(x * sf, y * sf, 11.5 * sf, 0, Math.PI * 2, false);
+	ctx.fill();
+	
+	ctx.strokeStyle = "rgba(20, 20, 20, 0.5)";
+	ctx.lineWidth = 1.5 * sf;
+	ctx.beginPath();
+	ctx.arc(x * sf, y * sf, 11.5 * sf, 0, Math.PI * 2, false);
+	ctx.stroke();
+	
+	ctx.fillStyle = "rgba(35, 35, 35, 0.5)";
+	var ta = Math.PI * (1/6) + a + Math.PI * 0.5;
+	for(var gilb = 0; gilb < 5; gilb ++) {
+		ctx.beginPath();
+		ctx.arc((x + Math.cos(ta) * 6.5) * sf, (y + Math.sin(ta) * 6.5) * sf, 2 * sf, 0, Math.PI * 2, false);
+		ctx.fill();
+		ta += Math.PI * (-1/3);
+	}
+	
+	ctx.beginPath();
+	ctx.moveTo(x * sf, y * sf);
+	ctx.arc(x * sf, y * sf, 11.5 * sf, (a + Math.PI * (1 - 1/16)), (a + Math.PI * (1 + 1/8)), false);
+	ctx.fill();
   }
 }
 
@@ -8355,10 +10182,10 @@ sf);
 
 var initialize = function() {
 	if (devMode) {
-  		p1.shopPool = ["pipe", "chest", "generator", "harvester", "chipper", "drill s", "smelter", "jumper", "appraiser", "mosquito", "alpha ray", "piercer", "drill m", "artillery", "cannon", "devastator", "firing array bp", "passive healer", "alloy healer", "woodcutter", "polluter"];
+  		p1.shopPool = ["jailbreak", "force converter", "perfect", "pipe", "chest", "generator", "harvester", "chipper", "drill s", "smelter", "jumper", "appraiser", "mosquito", "alpha ray", "piercer", "drill m", "artillery", "cannon", "devastator", "firing array bp", "passive healer", "alloy healer", "woodcutter", "polluter"];
   		p1.scrap = 9999;
 		
-		p2.shopPool = ["pipe", "chest", "generator", "harvester", "chipper", "drill s", "smelter", "jumper", "appraiser", "mosquito", "alpha ray", "piercer", "drill m", "artillery", "cannon", "devastator", "firing array bp", "passive healer", "alloy healer", "woodcutter", "polluter"];
+		p2.shopPool = ["jailbreak", "force converter", "perfect", "pipe", "chest", "generator", "harvester", "chipper", "drill s", "smelter", "jumper", "appraiser", "mosquito", "alpha ray", "piercer", "drill m", "artillery", "cannon", "devastator", "firing array bp", "passive healer", "alloy healer", "woodcutter", "polluter"];
   		p2.scrap = 9999;
 	} else {
 		p1 = {
@@ -8472,17 +10299,18 @@ var initialize = function() {
   rotationsLeft: 2
 };
 	}
+	platforms = [];
   var base = new platform(8, 3, 8, 8, "main")
   var grid = base.grid
   platforms.push(base);
   //p1 base
-  grid[4][7] = new piece(13, 11, "p1 base info", 1, "up", 1, "main");
+  grid[4][7] = new piece(13, 11, "p1 base", 1, "up", 1, "main");
   grid[3][7] = new piece(12, 11, "p1 base storage", 1, "up", 1, "main");
   //p2 base
-  grid[3][0] = new piece(12, 4, "p2 base info", 1, "up", 2, "main");
+  grid[3][0] = new piece(12, 4, "p2 base", 1, "up", 2, "main");
+  grid[3][0] = new piece(12, 4, "p2 base", 1, "up", 2, "main");
   grid[4][0] = new piece(13, 4, "p2 base storage", 1, "up", 2, "main");
-  //grid[3][7].inventory = ["organic matter", "stone", "gold", "alloy", "energy"]
-
+  //grid[3][7].inventory = ["wood", "stone", "gold", "alloy", "energy"]
 
 
 
@@ -8624,6 +10452,18 @@ var compositeSets = [
     down: [{name: "polluter input", position: {x: 0, y: 0}, rotation: "down"}, {name: "polluter stack", position: {x: 0, y: 1}, rotation: "up"}],
     left: [{name: "polluter input", position: {x: 0, y: 0}, rotation: "left"}, {name: "polluter stack", position: {x: -1, y: 0}, rotation: "right"}],
     right: [{name: "polluter input", position: {x: 0, y: 0}, rotation: "right"}, {name: "polluter stack", position: {x: 1, y: 0}, rotation: "left"}]
+  }},
+  {name: "perfect", tiles: {
+  	up: [{name: "perfect main", position: {x: 0, y: 0}, rotation: "up"}, {name: "perfect pointer", position: {x: 1, y: 0}, rotation: "left"}, {name: "perfect pointer", position: {x: -1, y: 0}, rotation: "right"}],
+	down: [{name: "perfect main", position: {x: 0, y: 0}, rotation: "down"}, {name: "perfect pointer", position: {x: 1, y: 0}, rotation: "left"}, {name: "perfect pointer", position: {x: -1, y: 0}, rotation: "right"}],
+	left: [{name: "perfect main", position: {x: 0, y: 0}, rotation: "left"}, {name: "perfect pointer", position: {x: 0, y: 1}, rotation: "up"}, {name: "perfect pointer", position: {x: 0, y: -1}, rotation: "down"}],
+	right: [{name: "perfect main", position: {x: 0, y: 0}, rotation: "right"}, {name: "perfect pointer", position: {x: 0, y: 1}, rotation: "up"}, {name: "perfect pointer", position: {x: 0, y: -1}, rotation: "down"}]
+  }},
+  {name: "jailbreak", tiles: {
+	  up: [{name: "jailbreak focus", position: {x: 0, y: -1}, rotation: "up"}, {name: "jailbreak body", position: {x: 0, y: 0}, rotation: "up"}, {name: "jailbreak generator", position: {x: -1, y: 0}, rotation: "up"}],
+	  down: [{name: "jailbreak focus", position: {x: 0, y: 1}, rotation: "down"}, {name: "jailbreak body", position: {x: 0, y: 0}, rotation: "down"}, {name: "jailbreak generator", position: {x: 1, y: 0}, rotation: "down"}],
+	  left: [{name: "jailbreak focus", position: {x: -1, y: 0}, rotation: "left"}, {name: "jailbreak body", position: {x: 0, y: 0}, rotation: "left"}, {name: "jailbreak generator", position: {x: 0, y: 1}, rotation: "left"}],
+	  right: [{name: "jailbreak focus", position: {x: 1, y: 0}, rotation: "right"}, {name: "jailbreak body", position: {x: 0, y: 0}, rotation: "right"}, {name: "jailbreak generator", position: {x: 0, y: -1}, rotation: "right"}],
   }}
 ];
 
@@ -8908,7 +10748,7 @@ var place_phase = function() {
 
 //25 x 25, centered.
 var drawResourceIcon = function(x, y, type) {
-  if (type == "organic matter") {
+  if (type == "wood") {
     ctx.fillStyle = "rgb(0, 120, 0)";
     ctx.beginPath();
     ctx.moveTo((x - 8) * sf, (y + 8) * sf);
@@ -9103,6 +10943,7 @@ var scan = function() {
           }
           ctx.fillStyle = "rgb(0, 0, 0)";
           ctx.font = (15 * sf) + "px Georgia";
+		  ctx.textAlign = "left";
           ctx.fillText("Inventory (" + target.inventory.length + "/" + target.inventorySize + "):", 19 * sf, (ioffset + 13) * sf);
           ctx.lineWidth = 1 * sf;
           ctx.strokeStyle = "rgb(0, 0, 0)";
@@ -9114,6 +10955,7 @@ var scan = function() {
         } else if (ilist[i] == "resources") {
           ctx.fillStyle = "rgb(0, 0, 0)";
           ctx.font = (15 * sf) + "px Georgia";
+		  ctx.textAlign = "left";
           ctx.fillText("Resources (" + target.resources.length + "): ", 19 * sf, (ioffset + 13) * sf);
           for(var j = 0; j < target.resources.length; j++) {
             ioffset += 15;
@@ -9122,6 +10964,7 @@ var scan = function() {
           ioffset += 20;
         } else if (ilist[i] == "health") {
           ctx.font = (15 * sf) + "px Georgia";
+		  ctx.textAlign = "left";
           ctx.fillStyle = "rgb(0, 0, 0)";
         	ctx.fillText("Health: " + target.health, 15 * sf, (ioffset + 13) * sf);
           ioffset += 20;
@@ -9149,6 +10992,7 @@ var scan = function() {
           ctx.fillRect(15 * sf, (ioffset) * sf, 60 * sf, 18 * sf);
           ctx.fillStyle = "rgb(0, 0, 0)";
           ctx.font = (15 * sf) + "px Georgia";
+		  ctx.textAlign = "left";
           ctx.fillText("Selling", 19 * sf, (ioffset + 13) * sf);
           ctx.lineWidth = 1;
           ctx.strokeStyle = "rgb(0, 0, 0)";
@@ -9167,6 +11011,7 @@ var scan = function() {
           ctx.fillRect(15 * sf, (ioffset) * sf, 70 * sf, 18 * sf);
           ctx.fillStyle = "rgb(0, 0, 0)";
           ctx.font = (15 * sf) + "px Georgia";
+		  ctx.textAlign = "left";
           ctx.fillText("Activate", 19 * sf, (ioffset + 13) * sf);
           ctx.lineWidth = 1;
           ctx.strokeStyle = "rgb(0, 0, 0)";
@@ -9187,7 +11032,8 @@ var scan = function() {
           ioffset += 20;
         } else if (ilist[i] == "energy") {
           ctx.fillStyle = "rgb(0, 0, 0)";      
-          ctx.font = (15 * sf) + "px Georgia";      
+          ctx.font = (15 * sf) + "px Georgia";     
+			ctx.textAlign = "left";
         	ctx.fillText("Energy: " + target.energy, 15 * sf, (ioffset + 13) * sf);
           ioffset += 20;
         } else if (ilist[i] == "mode") {
@@ -9195,6 +11041,7 @@ var scan = function() {
           ctx.fillRect(15 * sf, (ioffset) * sf, 105 * sf, 18 * sf);
           ctx.fillStyle = "rgb(0, 0, 0)";
           ctx.font = (15 * sf) + "px Georgia";
+		  ctx.textAlign = "left";
           ctx.fillText("Change Mode", 19 * sf, (ioffset + 13) * sf);
           ctx.lineWidth = 1;
           ctx.strokeStyle = "rgb(0, 0, 0)";
@@ -9237,6 +11084,7 @@ var scan = function() {
           ioffset += 20;
         } else if (ilist[i] == "nextdrop") {
           ctx.font = (15 * sf) + "px Georgia";
+		  ctx.textAlign = "left";
           ctx.fillText("Next drop: " + target.nextDrop, 15 * sf, (ioffset + 13) * sf);
           ioffset += 20;
         } else if (ilist[i] == "routing") {
@@ -9531,7 +11379,7 @@ var scan = function() {
             ctx.fillText("Click on resource to sell", 180 * sf, 443 * sf);
           } else {
             var value = 0;
-            if (isHovering == "organic matter") {
+            if (isHovering == "wood") {
               value = 24;
             } else if (isHovering == "stone") {
               value = 20;
@@ -9562,7 +11410,11 @@ var scan = function() {
             ctx.fillStyle = "rgb(255, 170, 170)";
             ctx.font = (30 * sf) * "px Sans Serif";
             ctx.fillText("QUEUE NEW", 168 * sf, 467 * sf);
-            ctx.fillText("(" + target.targets.length + "/" + target.maxTargets + ")", 168 * sf, 442 * sf);
+			var currentTargets = 0;
+			for(var gilber = 0; gilber < target.targets.length; gilber ++) {
+				currentTargets += target.targets[gilber].a;
+			}
+            ctx.fillText("(" + currentTargets + "/" + target.maxTargets + ")", 168 * sf, 442 * sf);
             ctx.lineWidth = 1 * sf;
             if (mouseInside(165 * sf, 450 * sf, 100 * sf, 25 * sf)) {
               ctx.lineWidth = 2 * sf;
@@ -9768,8 +11620,8 @@ var scan = function() {
 
 
           if (routeMode == "selecting") {
-            ctx.strokeStyle = "rgb(200, 0, 0)";
-            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = "rgb(200, 200, 0)";
+            ctx.lineWidth = 2 * sf;
             for(var brick = 0; brick < os.length; brick ++) {
               var t = accessPoint(os[brick].x, os[brick].y);
               if (t) {
@@ -9783,7 +11635,7 @@ var scan = function() {
             }
           } else if (routeMode == "outputting") {
             ctx.strokeStyle = "rgb(0, 200, 0)";
-            ctx.lineWidth = 1.5;
+            ctx.lineWidth = 2 * sf;
             for(var brick = 0; brick < ts.length; brick ++) {
               var t = accessPoint(ts[brick].x, ts[brick].y);
               if (t) {
@@ -10934,6 +12786,319 @@ var drawIcon = function(icon, x, y) {
       ctx.beginPath();
       ctx.ellipse((x + 12.5) * sf, (y - 10) * sf, 4.5 * sf, 3 * sf, 0, 0, Math.PI * 2, false);
       ctx.stroke();
+  } else if (icon == "perfect") {
+	  	  sf *= 0.5;
+	  	  x *= 1 / 0.5;
+	      y *= 1 / 0.5;
+		  var a = Math.PI * -0.75;
+		  ctx.fillStyle = "rgb(14, 123, 22)";
+		  ctx.lineWidth = 1.5 * sf;
+		  ctx.beginPath();
+		  ctx.moveTo((x + Math.cos(a) * 8.5) * sf, (y + Math.sin(a) * 8.5) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 12.5) * sf, (y + Math.sin(a + Math.PI * 0.5) * 12.5) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI) * 8.5) * sf, (y + Math.sin(a + Math.PI) * 8.5) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 1.5) * 12.5) * sf, (y + Math.sin(a + Math.PI * 1.5) * 12.5) * sf);
+		  ctx.fill();
+		  
+		  ctx.beginPath();
+		  //ups
+		  ctx.moveTo((x + Math.cos(a + Math.PI * -0.5) * 37.5 + Math.cos(a) * 7) * sf, (y + Math.sin(a + Math.PI * -0.5) * 37.5 + Math.sin(a) * 7) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 33.5 + Math.cos(a) * 3) * sf, (y + Math.sin(a + Math.PI * -0.5) * 33.5 + Math.sin(a) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 33.5 + Math.cos(a) * 3) * sf, (y + Math.sin(a + Math.PI * 0.5) * 33.5 + Math.sin(a) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 37.5 + Math.cos(a) * 7) * sf, (y + Math.sin(a + Math.PI * 0.5) * 37.5 + Math.sin(a) * 7) * sf);
+		  //downs
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 37.5 + Math.cos(a + Math.PI) * 7) * sf, (y + Math.sin(a + Math.PI * 0.5) * 37.5 + Math.sin(a + Math.PI) * 7) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 33.5 + Math.cos(a + Math.PI) * 3) * sf, (y + Math.sin(a + Math.PI * 0.5) * 33.5 + Math.sin(a + Math.PI) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 33.5 + Math.cos(a + Math.PI) * 3) * sf, (y + Math.sin(a + Math.PI * -0.5) * 33.5 + Math.sin(a + Math.PI) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 37.5 + Math.cos(a + Math.PI) * 7) * sf, (y + Math.sin(a + Math.PI * -0.5) * 37.5 + Math.sin(a + Math.PI) * 7) * sf);
+		  
+		  ctx.fill();
+		  
+		  //outline:
+		  
+		  ctx.lineWidth = 1.25 * sf;
+		  ctx.strokeStyle = "rgb(0, 0, 40)";
+		  ctx.beginPath();
+		  //ups
+		  ctx.moveTo((x + Math.cos(a + Math.PI * -0.5) * 37.5 + Math.cos(a) * 7) * sf, (y + Math.sin(a + Math.PI * -0.5) * 37.5 + Math.sin(a) * 7) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 33.5 + Math.cos(a) * 3) * sf, (y + Math.sin(a + Math.PI * -0.5) * 33.5 + Math.sin(a) * 3) * sf);
+		  
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 1.5) * 7.5 + Math.cos(a) * 3) * sf, (y + Math.sin(a + Math.PI * 1.5) * 7.5 + Math.sin(a) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a) * 8.5) * sf, (y + Math.sin(a) * 8.5) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 7.5 + Math.cos(a) * 3) * sf, (y + Math.sin(a + Math.PI * 0.5) * 7.5 + Math.sin(a) * 3) * sf);
+		  
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 33.5 + Math.cos(a) * 3) * sf, (y + Math.sin(a + Math.PI * 0.5) * 33.5 + Math.sin(a) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 37.5 + Math.cos(a) * 7) * sf, (y + Math.sin(a + Math.PI * 0.5) * 37.5 + Math.sin(a) * 7) * sf);
+		  //downs
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 37.5 + Math.cos(a + Math.PI) * 7) * sf, (y + Math.sin(a + Math.PI * 0.5) * 37.5 + Math.sin(a + Math.PI) * 7) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 33.5 + Math.cos(a + Math.PI) * 3) * sf, (y + Math.sin(a + Math.PI * 0.5) * 33.5 + Math.sin(a + Math.PI) * 3) * sf);
+		  
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 7.5 + Math.cos(a + Math.PI) * 3) * sf, (y + Math.sin(a + Math.PI * 0.5) * 7.5 + Math.sin(a + Math.PI) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI) * 8.5) * sf, (y + Math.sin(a + Math.PI) * 8.5) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 1.5) * 7.5 + Math.cos(a + Math.PI) * 3) * sf, (y + Math.sin(a + Math.PI * 1.5) * 7.5 + Math.sin(a + Math.PI) * 3) * sf);
+		  
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 33.5 + Math.cos(a + Math.PI) * 3) * sf, (y + Math.sin(a + Math.PI * -0.5) * 33.5 + Math.sin(a + Math.PI) * 3) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 37.5 + Math.cos(a + Math.PI) * 7) * sf, (y + Math.sin(a + Math.PI * -0.5) * 37.5 + Math.sin(a + Math.PI) * 7) * sf);
+		  
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 37.5 + Math.cos(a) * 7) * sf, (y + Math.sin(a + Math.PI * -0.5) * 37.5 + Math.sin(a) * 7) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * 33.5 + Math.cos(a) * 3) * sf, (y + Math.sin(a + Math.PI * -0.5) * 33.5 + Math.sin(a) * 3) * sf);
+		  
+		  ctx.stroke();
+		  
+	  	  ctx.fillStyle = "rgb(40, 33, 152)";
+		  ctx.beginPath();
+		  ctx.moveTo((x + Math.cos(a) * 5.6) * sf, (y + Math.sin(a) * 5.6) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 8) * sf, (y + Math.sin(a + Math.PI * 0.5) * 8) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI) * 5.6) * sf, (y + Math.sin(a + Math.PI) * 5.6) * sf);
+		  ctx.lineTo((x + Math.cos(a + Math.PI * 1.5) * 8) * sf, (y + Math.sin(a + Math.PI * 1.5) * 8) * sf);
+		  ctx.fill();
+		  sf *= 1/0.5;
+  } else if (icon == "force converter") {
+  	var a = Math.PI * -0.5;
+	
+	var pes = [
+		{x: -2.5, y: -2.5}, {x: -7.5, y: -5.5}, {x: -7.5, y: -9}, {x: -5, y: -12.5}, {x: -7.5, y: -12.5}, {x: -10, y: -10}, {x: -10, y: -5}, {x: -5, y: 0},
+		{x: -10, y: 5}, {x: -10, y: 10}, {x: -7.5, y: 12.5}, {x: -5, y: 12.5}, {x: -7.5, y: 9}, {x: -7.5, y: 5.5}, {x: -2.5, y: 2.5},
+		{x: 2.5, y: 2.5}, {x: 7.5, y: 5.5}, {x: 7.5, y: 9}, {x: 5, y: 12.5}, {x: 7.5, y: 12.5}, {x: 10, y: 10}, {x: 10, y: 5}, {x: 5, y: 0},
+		{x: 10, y: -5}, {x: 10, y: -10}, {x: 7.5, y: -12.5}, {x: 5, y: -12.5}, {x: 7.5, y: -9}, {x: 7.5, y: -5.5}, {x: 2.5, y: -2.5}];
+	
+	ctx.fillStyle = "rgb(50, 100, 200)";
+	
+	ctx.beginPath();
+	for(var g = 0; g < pes.length; g++) {
+		if (g == 0) {
+			ctx.moveTo((x + Math.cos(a + Math.PI * -0.5) * pes[g].x + Math.cos(a) * pes[g].y) * sf, (y + Math.sin(a + Math.PI * -0.5) * pes[g].x + Math.sin(a) * pes[g].y) * sf);
+		} else {
+			ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * pes[g].x + Math.cos(a) * pes[g].y) * sf, (y + Math.sin(a + Math.PI * -0.5) * pes[g].x + Math.sin(a) * pes[g].y) * sf);
+		}
+		//ctx.arc((x + pes[g].x) * sf, (y + pes[g].y) * sf, 1 * sf, 0, Math.PI * 2, false);
+	}
+	ctx.fill();
+	
+	var sout = 12;
+	var sin = 3.5 * Math.sqrt(2);
+	
+	ctx.fillStyle = "rgb(170, 150, 40)";
+	ctx.beginPath();
+	for(var g = 0; g < 8; g ++) {
+		var d = 0;
+		if (g % 2 == 0) {
+			d = sout;
+		} else {
+			d = sin;
+		}
+		if (g == 0) {
+			ctx.moveTo((x + Math.cos(a + Math.PI * -0.25 * g) * d) * sf, (y + Math.sin(a + Math.PI * -0.25 * g) * d) * sf);
+		} else {
+			ctx.lineTo((x + Math.cos(a + Math.PI * -0.25 * g) * d) * sf, (y + Math.sin(a + Math.PI * -0.25 * g) * d) * sf);
+		}
+	}
+	ctx.fill();
+	
+	var sideoff = -9;
+	var long = 8;
+	var short = 2.5;
+	ctx.fillStyle = "rgb(20, 60, 60)";
+	ctx.beginPath();
+	ctx.moveTo((x + Math.cos(a + Math.PI * -0.5) * sideoff + Math.cos(a) * long) * sf, (y + Math.sin(a + Math.PI * -0.5) * sideoff + Math.sin(a) * long) * sf);
+	ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * (sideoff - short)) * sf, (y + Math.sin(a + Math.PI * -0.5) * (sideoff - short)) * sf);
+	ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * sideoff + Math.cos(a) * -long) * sf, (y + Math.sin(a + Math.PI * -0.5) * sideoff + Math.sin(a) * -long) * sf);
+	ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * (sideoff + short)) * sf, (y + Math.sin(a + Math.PI * -0.5) * (sideoff + short)) * sf);
+	ctx.fill();
+	
+	sideoff = 9;
+	ctx.beginPath();
+	ctx.moveTo((x + Math.cos(a + Math.PI * -0.5) * sideoff + Math.cos(a) * long) * sf, (y + Math.sin(a + Math.PI * -0.5) * sideoff + Math.sin(a) * long) * sf);
+	ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * (sideoff - short)) * sf, (y + Math.sin(a + Math.PI * -0.5) * (sideoff - short)) * sf);
+	ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * sideoff + Math.cos(a) * -long) * sf, (y + Math.sin(a + Math.PI * -0.5) * sideoff + Math.sin(a) * -long) * sf);
+	ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * (sideoff + short)) * sf, (y + Math.sin(a + Math.PI * -0.5) * (sideoff + short)) * sf);
+	ctx.fill();
+	
+	ctx.fillStyle = "rgb(10, 30, 30)";
+	sideoff = 0;
+	long = 10;
+	short = 3.5;
+	ctx.beginPath();
+	ctx.moveTo((x + Math.cos(a + Math.PI * -0.5) * sideoff + Math.cos(a) * long) * sf, (y + Math.sin(a + Math.PI * -0.5) * sideoff + Math.sin(a) * long) * sf);
+	ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * (sideoff - short)) * sf, (y + Math.sin(a + Math.PI * -0.5) * (sideoff - short)) * sf);
+	ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * sideoff + Math.cos(a) * -long) * sf, (y + Math.sin(a + Math.PI * -0.5) * sideoff + Math.sin(a) * -long) * sf);
+	ctx.lineTo((x + Math.cos(a + Math.PI * -0.5) * (sideoff + short)) * sf, (y + Math.sin(a + Math.PI * -0.5) * (sideoff + short)) * sf);
+	ctx.fill();
+  } else if (icon == "jailbreak") {
+	sf *= 0.5;
+	x *= 1 / 0.5;
+	y *= 1 / 0.5;
+	var temp = 12.5 * Math.sqrt(2);
+	y += -temp;
+	
+	var a = Math.PI * -0.75;
+	
+	var colors = ["rgb(180, 180, 180)", "rgb(255, 30, 20)", "rgb(200, 10, 50)", "rgb(150, 0, 60)", "rgb(220, 30, 10)", "rgb(255, 80, 50)", "rgb(185, 15, 30)"];
+	var shapes = [
+		[{x: 4, y: 10}, {x: 5, y: 12.5}, {x: -5, y: 12.5}, {x: -4, y: 10}],
+		[{x: 0, y: -11.5}, {x: -10, y: 0}, {x: -4, y: -1}, {x: 0, y: -3.5}],
+		[{x: 0, y: -11.5}, {x: 10, y: 0}, {x: 4, y: -1}, {x: 0, y: -3.5}],
+		[{x: 4, y: -1}, {x: 10, y: 0}, {x: 4, y: 10}, {x: 0, y: 5}],
+		[{x: -4, y: -1}, {x: -10, y: 0}, {x: -4, y: 10}, {x: 0, y: 5}],
+		[{x: 0, y: -3.5}, {x: 4, y: -1}, {x: 0, y: 5}, {x: -4, y: -1}],
+		[{x: 0, y: 5}, {x: 4, y: 10}, {x: -4, y: 10}]];
+	
+	var outlines = [[{x: 0, y: -11.5}, {x: 10, y: 0}, {x: 4, y: 10}, {x: -4, y: 10}, {x: -10, y: 0}, {x: 0, y: -11.5}, {x: 10, y: 0}],
+		[{x: 0, y: -3.5}, {x: 4, y: -1}, {x: 0, y: 5}, {x: -4, y: -1}, {x: 0, y: -3.5}, {x: 4, y: -1}],
+		[{x: 0, y: -11.5}, {x: 0, y: -3.5}],
+		[{x: 4, y: -1}, {x: 10, y: 0}],
+		[{x: 0, y: 5}, {x: 4, y: 10}],
+		[{x: 0, y: 5}, {x: -4, y: 10}],
+		[{x: -4, y: -1}, {x: -10, y: 0}],
+		[{x: 4, y: 10}, {x: 5, y: 12.5}],
+		[{x: -4, y: 10}, {x: -5, y: 12.5}]];
+	
+	
+	for(var l = 0; l < shapes.length; l++) {
+		ctx.fillStyle = colors[l];
+		ctx.beginPath();
+		for(var g = 0; g < shapes[l].length; g++) {
+			if (g == 0) {
+				ctx.moveTo((x + Math.cos(a + Math.PI * 0.5) * shapes[l][g].x + Math.cos(a + Math.PI) * shapes[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * shapes[l][g].x + Math.sin(a + Math.PI) * shapes[l][g].y) * sf);
+			} else {
+				ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * shapes[l][g].x + Math.cos(a + Math.PI) * shapes[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * shapes[l][g].x + Math.sin(a + Math.PI) * shapes[l][g].y) * sf);
+			}
+		}
+		ctx.fill();
+	}
+	
+	for(var l = 0; l < outlines.length; l++) {
+		ctx.lineWidth = 1 * sf;
+		ctx.strokeStyle = "rgb(100, 5, 5)";
+		ctx.beginPath();
+		for(var g = 0; g < outlines[l].length; g++) {
+			if (g == 0) {
+				ctx.moveTo((x + Math.cos(a + Math.PI * 0.5) * outlines[l][g].x + Math.cos(a + Math.PI) * outlines[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * outlines[l][g].x + Math.sin(a + Math.PI) * outlines[l][g].y) * sf);
+			} else {
+				ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * outlines[l][g].x + Math.cos(a + Math.PI) * outlines[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * outlines[l][g].x + Math.sin(a + Math.PI) * outlines[l][g].y) * sf);
+			}
+		}
+		ctx.stroke();
+	}
+	
+	y += temp;
+	
+	//-----
+	
+	x += temp;
+	
+	var colors = ["rgb(170, 170, 170)", "rgb(170, 25, 25)"];
+	var shapes = [
+		[{x: 5, y: -12.5}, {x: 5, y: 5}, {x: -12.5, y: 5}, {x: -12.5, y: -5}, {x: -5, y: -5}, {x: -5, y: -12.5}],
+		[{x: 1.5, y: -12.5}, {x: 1.5, y: 1.5}, {x: -12.5, y: 1.5}, {x: -12.5, y: -1.5}, {x: -1.5, y: -1.5}, {x: -1.5, y: -12.5}]];
+	
+	var outlines = [
+		[{x: 5, y: -12.5}, {x: 5, y: 5}, {x: -12.5, y: 5}],
+		[{x: -5, y: -12.5}, {x: -5, y: -5}, {x: -12.5, y: -5}]];
+	
+	for(var l = 0; l < shapes.length; l++) {
+		ctx.fillStyle = colors[l];
+		ctx.beginPath();
+		for(var g = 0; g < shapes[l].length; g++) {
+			if (g == 0) {
+				ctx.moveTo((x + Math.cos(a + Math.PI * 0.5) * shapes[l][g].x + Math.cos(a + Math.PI) * shapes[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * shapes[l][g].x + Math.sin(a + Math.PI) * shapes[l][g].y) * sf);
+			} else {
+				ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * shapes[l][g].x + Math.cos(a + Math.PI) * shapes[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * shapes[l][g].x + Math.sin(a + Math.PI) * shapes[l][g].y) * sf);
+			}
+		}
+		ctx.fill();
+	}
+	
+	for(var l = 0; l < outlines.length; l++) {
+		ctx.lineWidth = 1 * sf;
+		ctx.strokeStyle = "rgb(100, 5, 5)";
+		ctx.beginPath();
+		for(var g = 0; g < outlines[l].length; g++) {
+			if (g == 0) {
+				ctx.moveTo((x + Math.cos(a + Math.PI * 0.5) * outlines[l][g].x + Math.cos(a + Math.PI) * outlines[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * outlines[l][g].x + Math.sin(a + Math.PI) * outlines[l][g].y) * sf);
+			} else {
+				ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * outlines[l][g].x + Math.cos(a + Math.PI) * outlines[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * outlines[l][g].x + Math.sin(a + Math.PI) * outlines[l][g].y) * sf);
+			}
+		}
+		ctx.stroke();
+	}
+	
+	ctx.fillStyle = "rgb(140, 0, 40)";
+	ctx.beginPath();
+	ctx.arc((x + Math.cos(a + Math.PI) * -7.5) * sf, (y + Math.sin(a + Math.PI) * -7.5) * sf, 4 * sf, a + Math.PI * 0.5, a + Math.PI * 1.5, false);
+	ctx.arc((x + Math.cos(a + Math.PI) * -7.5) * sf, (y + Math.sin(a + Math.PI) * -7.5) * sf, 2.5 * sf, a + Math.PI * 1.5, a + Math.PI * 0.5, true);
+	ctx.fill();
+	
+	ctx.beginPath();
+	ctx.arc((x + Math.cos(a + Math.PI * 0.5) * -5) * sf, (y + Math.sin(a + Math.PI * 0.5) * -5) * sf, 4 * sf, a, a + Math.PI, true);
+	ctx.arc((x + Math.cos(a + Math.PI * 0.5) * -5) * sf, (y + Math.sin(a + Math.PI * 0.5) * -5) * sf, 2.5 * sf, a + Math.PI, a, false);
+	ctx.fill();
+	
+	
+	ctx.strokeStyle = "rgb(90, 10, 25)";
+	ctx.lineWidth = 2 * sf;
+	ctx.beginPath();
+	ctx.arc((x + Math.cos(a + Math.PI * 0.5) * 5 + Math.cos(a + Math.PI) * -3.5) * sf, (y + Math.sin(a + Math.PI * 0.5) * 5 + Math.sin(a + Math.PI) * -3.5) * sf, 5 * sf, a, a + Math.PI, false);
+	ctx.stroke();
+	
+	ctx.strokeStyle = "rgb(200, 30, 60)";
+	ctx.lineWidth = 1 * sf;
+	ctx.beginPath();
+	ctx.arc((x + Math.cos(a + Math.PI * 0.5) * 5 + Math.cos(a + Math.PI) * -3.5) * sf, (y + Math.sin(a + Math.PI * 0.5) * 5 + Math.sin(a + Math.PI) * -3.5) * sf, 5 * sf, a, a + Math.PI, false);
+	ctx.stroke();
+	
+	
+	ctx.strokeStyle = "rgb(90, 80, 15)";
+	ctx.lineWidth = 2 * sf;
+	ctx.beginPath();
+	ctx.arc((x + Math.cos(a + Math.PI * 0.5) * -3.5 + Math.cos(a + Math.PI) * 5) * sf, (y + Math.sin(a + Math.PI * 0.5) * -3.5 + Math.sin(a + Math.PI) * 5) * sf, 5 * sf, a + Math.PI * 0.5, a + Math.PI * 1.5, false);
+	ctx.stroke();
+	
+	ctx.strokeStyle = "rgb(200, 180, 40)";
+	ctx.lineWidth = 1 * sf;
+	ctx.beginPath();
+	ctx.arc((x + Math.cos(a + Math.PI * 0.5) * -3.5 + Math.cos(a + Math.PI) * 5) * sf, (y + Math.sin(a + Math.PI * 0.5) * -3.5 + Math.sin(a + Math.PI) * 5) * sf, 5 * sf, a + Math.PI * 0.5, a + Math.PI * 1.5, false);
+	ctx.stroke();
+	
+	x -= temp;
+	
+	//-----
+	
+	y += temp;
+	
+	ctx.strokeStyle = "rgb(60, 60, 60)";
+	ctx.lineWidth = 10 * sf;
+	ctx.beginPath();
+	ctx.moveTo((x + Math.cos(a + Math.PI * 0.5) * 10) * sf, (y + Math.sin(a + Math.PI * 0.5) * 10) * sf);
+	ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * 12.5) * sf, (y + Math.sin(a + Math.PI * 0.5) * 12.5) * sf);
+	ctx.stroke();
+	
+	ctx.fillStyle = "rgb(220, 220, 220)";
+	ctx.beginPath();
+	ctx.arc(x * sf, y * sf, 11.5 * sf, 0, Math.PI * 2, false);
+	ctx.fill();
+	
+	ctx.strokeStyle = "rgb(20, 20, 20)";
+	ctx.lineWidth = 1.5 * sf;
+	ctx.beginPath();
+	ctx.arc(x * sf, y * sf, 11.5 * sf, 0, Math.PI * 2, false);
+	ctx.stroke();
+	
+	ctx.fillStyle = "rgb(35, 35, 35)";
+	var ta = Math.PI * (1/6) + a + Math.PI * 0.5;
+	for(var gilb = 0; gilb < 5; gilb ++) {
+		ctx.beginPath();
+		ctx.arc((x + Math.cos(ta) * 6.5) * sf, (y + Math.sin(ta) * 6.5) * sf, 2 * sf, 0, Math.PI * 2, false);
+		ctx.fill();
+		ta += Math.PI * (-1/3);
+	}
+	
+	ctx.beginPath();
+	ctx.moveTo(x * sf, y * sf);
+	ctx.arc(x * sf, y * sf, 11.5 * sf, (a + Math.PI * (1 - 1/16)), (a + Math.PI * (1 + 1/8)), false);
+	ctx.fill();
+	
+	sf *= 1 / 0.5;
   }
 }
 
@@ -10981,7 +13146,7 @@ var displayInfo = function(type) {
       hasMadePlatform = true;
       //"straight", "lturn", "rturn", "2meetcenter", "2meetl", "2meetr", "3meet", "end"
       actionList = [{action: "place", type: "p1 base storage", variant: 1, direction: "up", x: 12, y: 7, cd: 4},
-      {action: "place", type: "p1 base info", variant: 1, direction: "up", x: 13, y: 7, cd: 4},
+      {action: "place", type: "p1 base", variant: 1, direction: "up", x: 13, y: 7, cd: 4},
        {action: "place", type: "chest", variant: 1, direction: "up", x: 11, y: 5, cd: 40},
        {action: "place", type: "pipe", variant: 3, direction: "right", x: 12, y: 5, cd: 15},
        {action: "place", type: "pipe", variant: 1, direction: "down", x: 12, y: 6, cd: 30},
@@ -11032,7 +13197,7 @@ var displayInfo = function(type) {
        {action: "projectile", type: "artillery shell", x: 13, y: 5, dmg: 2, other: {finalX: 12, finalY: 7, height: -100, secondaryDmg: 1}, cd: 2},
        {action: "projectile", type: "artillery shell", x: 13, y: 5, dmg: 2, other: {finalX: 13, finalY: 7, height: -100, secondaryDmg: 1}, cd: 45},
        {action: "place", type: "p1 base storage", variant: 1, direction: "up", x: 12, y: 7, cd: 4},
-       {action: "place", type: "p1 base info", variant: 1, direction: "up", x: 13, y: 7, cd: 12},
+       {action: "place", type: "p1 base", variant: 1, direction: "up", x: 13, y: 7, cd: 12},
        {action: "place", type: "generator", variant: 1, direction: "up", x: 13, y: 5, cd: 4},
        {action: "place", type: "generator", variant: 1, direction: "up", x: 11, y: 5, cd: 12},
        {action: "place", type: "pipe", variant: 2, direction: "up", x: 13, y: 4, cd: 4},
@@ -12405,7 +14570,14 @@ var tutos = [
 {type: "woodcutter", tutos: [{name: "the woodcutter"}, {name: "advanced woodcutter shenanigans"}]},
 {type: "smelter", tutos: [{name: "the smelter"}]},
 {type: "piercer", tutos: [{name: "the piercer"}]},
-{type: "alpha ray", tutos: [{name: "the alpha ray"}]}];
+{type: "alpha ray", tutos: [{name: "the alpha ray"}]},
+{type: "mosquito", tutos: [{name: "the mosquito"}]},
+{type: "passive healer", tutos: [{name: "the passive healer"}]},
+{type: "alloy healer", tutos: [{name: "the alloy healer"}]},
+{type: "firing array bp", tutos: [{name: "the firing array"}]},
+{type: "devastator", tutos: [{name: "the devastator"}]},
+{type: "cannon", tutos: [{name: "the cannon"}]},
+{type: "drill m", tutos: [{name: "the drill m"}]}];
 
 var inTutorial = false;
 
@@ -12417,35 +14589,36 @@ var beginTuto = function(name) {
 	  [{item: "pipe", amount: 2}], 
 	  [{x: 3, y: 6, type: "chest", variant: 0, direction: "up", player: 1}, 
 	  {x: 6, y: 6, type: "chest", variant: 0, direction: "up", player: 1},
-	  {x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  {x: 4, y: 1, type: "p2 base", variant: 0, direction: "up", player: 2},
 	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
-	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 5, y: 8, type: "p1 base", variant: 0, direction: "up", player: 1},
 	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1}], 
-	  [{type: "item", x: 3, y: 6, value: "stone"}], 
+	  [{type: "item", x: 3, y: 6, value: "stone"},
+	  {type: "item", x: 5, y: 8, value: "wood"}], 
 	  [{x: 50, y: 350, w: 200, text: "Welcome! To progress with the tutorial, click this box."},
-	  {x: 60, y: 50, w: 200, text: "To win in chess but plumbing, you must destroy your opponent\'s base (to the right)", indicator: {x: 265, y: 63, w: 70, h: 50, on: true}},
-	  {x: 340, y: 220, w: 140, text: "To the left of this is your base. You must defend it against your opponent.", indicator: {x: 265, y: 240, w: 70, h: 50, on: true}},
-	  {x: 340, y: 220, w: 140, text: "Let me introduce you to some of these buttons down here."},
-	  {x: 400, y: 180, w: 95, text: "This is the Shop button, where you can buy items with your scrap.", indicator: {x: 395, y: 415, w: 100, h: 40, on: true}},
-	  {x: 400, y: 224, w: 95, text: "Below it, you can see what pieces you already have in the place menu.", indicator: {x: 395, y: 455, w: 100, h: 40, on: true}},
-	  {x: 400, y: 224, w: 95, text: "Try opening it! I\'ll wait for you", indicator: {x: 395, y: 455, w: 100, h: 40, on: true}},
-	  {x: 200, y: 224, w: 125, text: "See those 2 pipes? They can each transport 1 item per turn.", indicator: {x: 200, y: 405, w: 45, h: 45, on: true}},
-	  {x: 80, y: 224, w: 145, text: "By the way, each piece has an inventory. You can exit the menu now."},
-	  {x: 300, y: 300, w: 145, text: "See that spyglass down there? Try clicking on it or pressing shift.", indicator: {x: 355, y: 455, w: 40, h: 40, on: true}},
-	  {x: 360, y: 40, w: 130, text: "Now you can click on stuff, and that long menu on the side will tell you more about it! Try clicking on your base section with the blue rectangle.", indicator: {x: 270, y: 245, w: 36, h: 36, on: true}},
-	  {x: 250, y: 40, w: 190, text: "You can see the piece\'s inventory here, as well as things like health and energy. (I\'ll get to those in a second)"},
-	  {x: 20, y: 200, w: 120, text: "See where it says Selling? Try clicking on that!", indicator: {x: 11, y: 86, w: 68, h: 26, on: true}},
-	  {x: 20, y: 200, w: 200, text: "That\'s where you would be able to sell items in your base for scrap, if you had any. You can close it now :3"},
-	  {x: 300, y: 40, w: 170, text: "Now, let\'s practice! Try selecting the leftmost chest and mousing over its inventory.", indicator: {x: 246, y: 195, w: 34, h: 36, on: true}},
-	  {x: 300, y: 40, w: 170, text: "See that stone it has? We\'re gonna practice using pipes by moving it to the other chest!"},
-	  {x: 250, y: 240, w: 200, text: "First, close this menu, and go to the placing menu (you can also press \"C\"!)", indicator: {x: 394, y: 454, w: 101, h: 42, on: true}},
-	  {x: 280, y: 270, w: 200, text: "Next, you\'re gonna want to place these pipes facing to the right (rotate with \"R\")", indicator: {x: 270, y: 194, w: 61, h: 38, on: true}},
-	  {x: 230, y: 260, w: 200, text: "Once you\'re done with that, close out of the menu and click on the check mark icon (or press \"Z\"!)", indicator: {x: 315, y: 456, w: 39, h: 38, on: true}},
-	  {x: 230, y: 260, w: 200, text: "In this menu, you can order the moves that you want your pieces to make."},
-	  {x: 130, y: 240, w: 300, text: "You can click and drag on the glowing green tiles to order them. Try to order the pipes so that the rock is transfered, and click the green check mark once you're done.", indicator: {x: 270, y: 195, w: 62, h: 34, on: true}},
-	  {x: 160, y: 240, w: 200, text: "It even shows you a little animation of what\'s happening :3"},
-	  {x: 130, y: 240, w: 250, text: "Now, see if you transfered the rock correctly. If you didn\'t... idk what to tell you"},
-	  {x: 130, y: 240, w: 250, text: "Anyways, good job! I\'ll see you in the next tutorial :P"}]);
+	  {x: 50, y: 300, w: 400, text: "To win in chess but plumbing, you must destroy your opponent\'s base. Since you're playing as player 1, your opponent's base is the blue one (here!)", indicator: {x: 265, y: 63, w: 70, h: 50, on: true}},
+	  {x: 340, y: 300, w: 150, text: "As player 1, this is your base. You must defend it from your opponent.", indicator: {x: 265, y: 240, w: 70, h: 50, on: true}},
+	  {x: 150, y: 300, w: 200, text: "Let me introduce you to some of these buttons down here."},
+	  {x: 100, y: 300, w: 300, text: "This is the Shop button, where you can buy items with your scrap.", indicator: {x: 395, y: 415, w: 100, h: 40, on: true}},
+	  {x: 100, y: 300, w: 300, text: "Below it, you can see what pieces you already have in the place menu.", indicator: {x: 395, y: 455, w: 100, h: 40, on: true}},
+	  {x: 100, y: 300, w: 300, text: "Try opening it! I\'ll wait for you", indicator: {x: 395, y: 455, w: 100, h: 40, on: true}},
+	  {x: 100, y: 300, w: 300, text: "See those 2 pipes? They can each transport 1 item per turn.", indicator: {x: 200, y: 405, w: 45, h: 45, on: true}},
+	  {x: 75, y: 300, w: 350, text: "Right now, we're going to use them to take an item from the left chest (here) and put it in the other chest.", indicator: {x: 249, y: 196, w: 28, h: 32, on: true}},
+	  {x: 50, y: 300, w: 400, text: "To start, go ahead and place the pipes facing right (rotate with R) in the highlighted area. You can also change their type using T, but that's not necessary right now.", indicator: {x: 274, y: 198, w: 53, h: 28, on: true}},
+	  {x: 100, y: 300, w: 300, text: "Cool! Next, let's learn about a new tool that lets us see more details about pieces on the board. First, close out of this menu (press Q)."},
+	  {x: 150, y: 300, w: 200, text: "Next, click on the spyglass icon or press Shift to enter the Scan menu.", indicator: {x: 357, y: 457, w: 36, h: 36, on: true}},
+	  {x: 50, y: 300, w: 400, text: "In this menu, you can click on pieces to see their stats or change their properties. Try clicking on the leftmost chest (here) to see what's inside it.", indicator: {x: 248, y: 197, w: 31, h: 32, on: true}},
+	  {x: 50, y: 300, w: 400, text: "That's the rock that we'll be transporting with those pipes we placed. Next, try selecting your base.", indicator: {x: 273, y: 247, w: 53, h: 29, on: true}},
+	  {x: 100, y: 300, w: 300, text: "Here, you can see the selling button, which allows you to sell resources. Try opening it and selling the wood inside.", indicator: {x: 13, y: 123, w: 64, h: 23, on: true}},
+	  {x: 100, y: 300, w: 300, text: "Selling items gives us scrap, which is what we use to buy items in the shop. You can see how much scrap you have here.", indicator: {x: 5, y: 400, w: 150, h: 92, on: true}},
+	  {x: 50, y: 300, w: 400, text: "Player 1 starts with 40 scrap, and player 2 starts with 50 (because they go second). You also get 30 scrap at the start of each turn."},
+	  {x: 100, y: 300, w: 300, text: "Anyways, let's actually use those pipes! First, exit out of this menu (press Q)."},
+	  {x: 100, y: 300, w: 300, text: "Next, click on the check mark icon (here), or press Z.", indicator: {x: 318, y: 457, w: 34, h: 35, on: true}},
+	  {x: 50, y: 300, w: 400, text: "For many pieces, their abilities lie in their sequence ability. This menu lets you order the sequence actions for all of your pieces."},
+	  {x: 100, y: 300, w: 300, text: "Most pieces can only be sequenced once per turn, with a few exceptions. Pieces that can be sequenced are highlighted green."},
+	  {x: 50, y: 300, w: 400, text: "To move the rock from one chest to another, sequence both pipes (left, then right). The pieces play a little animation that you click to progress."},
+	  {x: 100, y: 300, w: 300, text: "Woah, you did it! You can try using the scan menu (shift) to see where the rock went, if you want."},
+	  {x: 100, y: 300, w: 300, text: "Anyways, that's all for this tutorial. See you in the next one!"}], 1);
   } else if (name == "more advanced tricks") {
   	beginTutorialLevel(5, 5, 
 	  [{item: "pipe", amount: 4}], 
@@ -12455,18 +14628,18 @@ var beginTuto = function(name) {
 	  {x: 3, y: 5, type: "chest", variant: 0, direction: "up", player: 1},
 	  {x: 3, y: 3, type: "chest", variant: 0, direction: "up", player: 1},],
 	  [{type: "item", x: 1, y: 3, value: "gold"},
-	  {type: "item", x: 3, y: 1, value: "organic matter"}],
+	  {type: "item", x: 3, y: 1, value: "wood"}],
 	  [{x: 50, y: 320, w: 200, text: "Welcome to the advanced tutorial! Click me to progress."},
     {x: 50, y: 230, w: 200, text: "For this level, you have 4 pipes to work with (remember to rotate with r and t!)"},
     {x: 100, y: 300, w: 200, text: "There is a gold item in the left chest (here!)", indicator: {x: 194, y: 121, w: 34, h: 33, on: true}},
-    {x: 100, y: 300, w: 200, text: "There is also an organic matter item in the top chest (here!)", indicator: {x: 248, y: 70, w: 31, h: 33, on: true}},
-    {x: 100, y: 270, w: 300, text: "Your goal is to move the organic matter to the bottom chest, and the gold to the right chest. Good luck!"}]);
+    {x: 100, y: 300, w: 200, text: "There is also an wood item in the top chest (here!)", indicator: {x: 248, y: 70, w: 31, h: 33, on: true}},
+    {x: 100, y: 270, w: 300, text: "Your goal is to move the wood to the bottom chest, and the gold to the right chest. Good luck!"}], 1);
   } else if (name == "the generator 101") {
     beginTutorialLevel(8, 8, 
 	  [{item: "generator", amount: 2}], 
-	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  [{x: 4, y: 1, type: "p2 base", variant: 0, direction: "up", player: 2},
 	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
-	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 5, y: 8, type: "p1 base", variant: 0, direction: "up", player: 1},
 	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1}],
 	  [],
 	  [{x: 50, y: 320, w: 300, text: "The generator is one of the most important pieces in chess but plumbing (click me to progress!)"},
@@ -12478,14 +14651,14 @@ var beginTuto = function(name) {
     {x: 195, y: 45, w: 250, text: "Now, you can see a little indicator showing where the generator will try to put the item. Try clicking the rotate button (here!) to make it output to the base.", indicator: {x: 345, y: 427, w: 29, h: 28, on: true}},
     {x: 365, y: 45, w: 120, text: "Cool! Now, close this menu and go to sequencing (or press z)", indicator: {x: 315, y: 455, w: 40, h: 40, on: true}},
     {x: 365, y: 45, w: 120, text: "Just click the generator, and then click the big check mark.", indicator: {x: 320, y: 246, w: 35, h: 34, on: true}},
-    {x: 165, y: 295, w: 240, text: "Awesome! Now, you can check your base\'s inventory and see the energy you just created!", indicator: {x: 270, y: 245, w: 35, h: 35, on: true}}]);
+    {x: 165, y: 295, w: 240, text: "Awesome! Now, you can check your base\'s inventory and see the energy you just created!", indicator: {x: 270, y: 245, w: 35, h: 35, on: true}}], 1);
 
   } else if (name == "about the harvester") {
     beginTutorialLevel(8, 8, 
 	  [{item: "generator", amount: 3}, {item: "harvester", amount: 3}, {item: "pipe", amount: 5}], 
-	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  [{x: 4, y: 1, type: "p2 base", variant: 0, direction: "up", player: 2},
 	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
-	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 5, y: 8, type: "p1 base", variant: 0, direction: "up", player: 1},
 	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
     {x: 3, y: 5, type: "rock", variant: 0, direction: "up", player: "resource"},
     {x: 5, y: 5, type: "tree", variant: 0, direction: "up", player: "resource"},
@@ -12511,14 +14684,14 @@ var beginTuto = function(name) {
     {x: 105, y: 285, w: 280, text: "For this set of pieces, always go in the order generator, harvester, pipes. Click the check mark when you\'re done."},
     {x: 105, y: 285, w: 280, text: "Awesome! You can see the gold in your base now, if you want. You could even practice selling the resources you got."},
     {x: 105, y: 285, w: 280, text: "By the way, you can check the items left to harvest in a resource in the scan menu (shift)."},
-    {x: 105, y: 285, w: 280, text: "Next, I challenge you to harvest from the tree in whichever way you want. Good luck!"}]);
+    {x: 105, y: 285, w: 280, text: "Next, I challenge you to harvest from the tree in whichever way you want. Good luck!"}], 1);
 
   } else if (name == "the chipper 101") {
   	beginTutorialLevel(8, 8,
 	  [{item: "generator", amount: 2}, {item: "chipper", amount: 1}],
-	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  [{x: 4, y: 1, type: "p2 base", variant: 0, direction: "up", player: 2},
 	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
-	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 5, y: 8, type: "p1 base", variant: 0, direction: "up", player: 1},
 	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1}], 
 	  [],
 	  [{x: 10, y: 100, w: 180, text: "Welcome to the chipper tutorial! To progress with the tutorial, click this box."},
@@ -12536,13 +14709,13 @@ var beginTuto = function(name) {
 	  {x: 200, y: 300, w: 230, text: "Anyways, you can shoot it now! (press activate)", indicator: {x: 11, y: 128, w: 78, h: 24, on: true}},
 	  {x: 200, y: 300, w: 230, text: "Pew! Now, click on the opponent\'s base indicator, and see the damage you did.", indicator: {x: 273, y: 71, w: 32, h: 35, on: true}},
 	  {x: 200, y: 300, w: 230, text: "Each base starts with 5 health, by the way, and hitting any part of a base will damage it.", indicator: {x: 273, y: 71, w: 32, h: 35, on: true}},
-	  {x: 200, y: 300, w: 230, text: "This concludes the tutorial, see you in the next one!", indicator: {x: 273, y: 71, w: 32, h: 35, on: true}}]);
+	  {x: 200, y: 300, w: 230, text: "This concludes the tutorial, see you in the next one!", indicator: {x: 273, y: 71, w: 32, h: 35, on: true}}], 1);
   } else if (name == "the jumper") {
     beginTutorialLevel(8, 8,
 	  [{item: "generator", amount: 5}, {item: "harvester", amount: 3}, {item: "jumper", amount: 2}, {item: "pipe", amount: 1}, {item: "chipper", amount: 1}],
-	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  [{x: 4, y: 1, type: "p2 base", variant: 0, direction: "up", player: 2},
 	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
-	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 5, y: 8, type: "p1 base", variant: 0, direction: "up", player: 1},
 	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
     {x: 8, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"},
     {x: 6, y: 5, type: "tree", variant: 0, direction: "up", player: "resource"}], 
@@ -12571,13 +14744,13 @@ var beginTuto = function(name) {
     {x: 40, y: 290, w: 300, text: "Now you can sequence! (press Z). Since you can't activate the same piece twice here, only sequence one generator and the jumper."},
     {x: 40, y: 290, w: 300, text: "Once you did that, now you can go back and sequence the other generator, the jumper (again), and the chipper (in that order)."},
     {x: 40, y: 290, w: 300, text: "If you want, you can also make the jumper face down again (pieces you select for rotating reset every turn)"},
-    {x: 40, y: 290, w: 300, text: "You can also shoot the chipper if you want the satisfaction, but that's the end of the turorial!"}]);
+    {x: 40, y: 290, w: 300, text: "You can also shoot the chipper if you want the satisfaction, but that's the end of the turorial!"}], 3);
   } else if (name == "the polluter") {
     beginTutorialLevel(8, 8,
     [{item: "polluter", amount: 1}, {item: "generator", amount: 2}, {item: "harvester", amount: 2}, {item: "pipe", amount: 3}, {item: "chipper", amount: 1}],
-	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  [{x: 4, y: 1, type: "p2 base", variant: 0, direction: "up", player: 2},
 	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
-	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 5, y: 8, type: "p1 base", variant: 0, direction: "up", player: 1},
 	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
     {x: 8, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"},
     {x: 1, y: 4, type: "gold", variant: 0, direction: "up", player: "resource"},
@@ -12606,15 +14779,15 @@ var beginTuto = function(name) {
     {x: 130, y: 285, w: 300, text: "Now, the harvesters have energy for next turn, allowing this process to continue without the generators."},
     {x: 130, y: 285, w: 300, text: "For this transition, I'm gonna show you a valuable trick: repackaging! First, click the delete button (here!)", indicator: {x: 319, y: 417, w: 32, h: 34, on: true}},
     {x: 130, y: 285, w: 300, text: "Next, click on one of the generators and press repackage, or press R."},
-    {x: 130, y: 285, w: 300, text: "Repackaging a piece removes it after the end of your turn, returning it to your place menu inventory the next turn."},
+    {x: 60, y: 285, w: 400, text: "Repackaging a piece removes it after the end of your turn, returning it to your place menu inventory the next turn. Pieces that have been damaged or healed cannot be repackaged."},
     {x: 130, y: 285, w: 300, text: "For the moment, there is no limit to how many pieces you can repackage in one turn. Go ahead and repackage the other generator."},
-    {x: 130, y: 285, w: 300, text: "Now, you can mess around if you want, but this concludes the tutorial. Good job!"}])
+    {x: 130, y: 285, w: 300, text: "Now, you can mess around if you want, but this concludes the tutorial. Good job!"}], 3)
   } else if (name == "the drill s") {
     beginTutorialLevel(8, 8,
     [{item: "drill s", amount: 1}, {item: "generator", amount: 1}, {item: "pipe", amount: 3}],
-	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  [{x: 4, y: 1, type: "p2 base", variant: 0, direction: "up", player: 2},
 	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
-	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 5, y: 8, type: "p1 base", variant: 0, direction: "up", player: 1},
 	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
     {x: 8, y: 4, type: "gold", variant: 0, direction: "up", player: "resource"},
     {x: 1, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"},
@@ -12630,13 +14803,13 @@ var beginTuto = function(name) {
 	  {x: 100, y: 300, w: 300, text: "Now, we can sequence it (press Z). For this piece, the sequence order is the same as for a generator-harvester system."},
 	  {x: 100, y: 300, w: 300, text: "Once you've sequenced it, open the scan menu (press shift) and select the spiral component of the drill s."},
 	  {x: 100, y: 300, w: 300, text: "Here, you can see what it's next resource will be, which in this case is gold.", indicator: {x: 11, y: 128, w: 117, h: 20, on: true}},
-	  {x: 100, y: 300, w: 300, text: "Anyways, that's all for this tutorial. See you in the next one!"}]);
+	  {x: 100, y: 300, w: 300, text: "Anyways, that's all for this tutorial. See you in the next one!"}], 3);
   } else if (name == "the appraiser") {
   	beginTutorialLevel(8, 8,
     [{item: "appraiser", amount: 2}, {item: "harvester", amount: 1}, {item: "generator", amount: 1}, {item: "pipe", amount: 6}],
-	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  [{x: 4, y: 1, type: "p2 base", variant: 0, direction: "up", player: 2},
 	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
-	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 5, y: 8, type: "p1 base", variant: 0, direction: "up", player: 1},
 	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
     {x: 8, y: 4, type: "gold", variant: 0, direction: "up", player: "resource"},
     {x: 1, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"},], 
@@ -12652,13 +14825,13 @@ var beginTuto = function(name) {
 	  {x: 100, y: 300, w: 300, text: "Next, sequence the pipe, then the appraiser. You can see the resource inside the appraiser :D"},
 	  {x: 100, y: 300, w: 300, text: "That should have given you 17 scrap, since there was 1 gold in the appraiser."},
 	  {x: 100, y: 300, w: 300, text: "By the way, you can chain your appraisers into each other. My challenge for you is to chain 2 appraisers together here."},
-	  {x: 100, y: 300, w: 300, text: "Anyways, that's the end of this tutorial. See you later!"}]);
+	  {x: 100, y: 300, w: 300, text: "Anyways, that's the end of this tutorial. See you later!"}], 3);
   } else if (name == "the woodcutter") {
   	beginTutorialLevel(8, 8,
     [{item: "woodcutter", amount: 1}, {item: "harvester", amount: 1}, {item: "generator", amount: 2}, {item: "pipe", amount: 2}],
-	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  [{x: 4, y: 1, type: "p2 base", variant: 0, direction: "up", player: 2},
 	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
-	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 5, y: 8, type: "p1 base", variant: 0, direction: "up", player: 1},
 	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
     {x: 8, y: 4, type: "gold", variant: 0, direction: "up", player: "resource"},
     {x: 1, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"},
@@ -12676,19 +14849,19 @@ var beginTuto = function(name) {
 	  {x: 50, y: 300, w: 400, text: "With this setup, you can make 1 wood per turn without being limited by resource tiles! Now, connect the woodcutter to the base using a pipe."},
 	  {x: 50, y: 300, w: 400, text: "Cool! Sequencing this is a little tricky. Just make sure to have all the items inside before converting the energy and cutting the wood. Take your time!"},
 	  {x: 50, y: 300, w: 400, text: "Awesome, now you should be able to see the wood you made in your base. Remember to keep at least 1 wood inside the woodcutter so it can keep working."},
-	  {x: 100, y: 300, w: 300, text: "That's the end of this tutorial, see ya :)"}]);
+	  {x: 100, y: 300, w: 300, text: "That's the end of this tutorial, see ya :)"}], 3);
   } else if (name == "advanced woodcutter shenanigans") {
   	beginTutorialLevel(8, 8,
     [{item: "polluter", amount: 2}, {item: "woodcutter", amount: 1}, {item: "pipe", amount: 2}, {item: "jumper", amount: 1}],
-	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  [{x: 4, y: 1, type: "p2 base", variant: 0, direction: "up", player: 2},
 	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
-	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 5, y: 8, type: "p1 base", variant: 0, direction: "up", player: 1},
 	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
 	  {x: 3, y: 7, type: "woodcutter body", variant: 0, direction: "up", player: 1},
 	  {x: 3, y: 6, type: "woodcutter saw", variant: 0, direction: "up", player: 1},
     {x: 8, y: 4, type: "gold", variant: 0, direction: "up", player: "resource"},
     {x: 1, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"}], 
-	  [{type: "item", x: 3, y: 7, value: "organic matter"},
+	  [{type: "item", x: 3, y: 7, value: "wood"},
 	  {type: "item", x: 3, y: 7, value: "energy"},
 	  {type: "item", x: 3, y: 7, value: "energy"}],
 	  [{x: 100, y: 300, w: 300, text: "Now, this tutorial is gonna get pretty crazy. The goal today is gonna be to use the woodcutter offensively."},
@@ -12709,13 +14882,13 @@ var beginTuto = function(name) {
 	  {x: 100, y: 300, w: 300, text: "Finally, we can activate both polluters, convert the received energy, and saw the opponent's base!"},
 	  {x: 100, y: 300, w: 300, text: "Admittedly, this was all pretty overkill. Placing and deleting 3 pipes would have done the same thing for cheaper."},
 	  {x: 100, y: 300, w: 300, text: "But you gotta admit, that felt pretty cool to do c: . That's the end of the tutorial, btw."},
-	  {x: 100, y: 300, w: 300, text: "Now get out!"}]);
+	  {x: 100, y: 300, w: 300, text: "Now get out!"}], 3);
   } else if (name == "the smelter") {
   	beginTutorialLevel(8, 8,
     [{item: "generator", amount: 2}, {item: "harvester", amount: 2}, {item: "smelter", amount: 1}, {item: "pipe", amount: 5}, {item: "jumper", amount: 2}],
-	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  [{x: 4, y: 1, type: "p2 base", variant: 0, direction: "up", player: 2},
 	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
-	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 5, y: 8, type: "p1 base", variant: 0, direction: "up", player: 1},
 	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
     {x: 8, y: 4, type: "gold", variant: 0, direction: "up", player: "resource"},
     {x: 1, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"}], 
@@ -12729,13 +14902,13 @@ var beginTuto = function(name) {
 	  {x: 100, y: 300, w: 300, text: "Now, sequence the generator, harvester and smelter. You should be able to see the alloy it made in the smelter's output component."},
 	  {x: 100, y: 300, w: 300, text: "Cool! If you see the alloy there, go ahead and place a pipe connecting the smelter to the base and claim your hard earned alloy."},
 	  {x: 100, y: 300, w: 300, text: "Now, if you want, you can try and use the pieces available to you to harvest the other gold and put it in the smelter."},
-	  {x: 100, y: 300, w: 300, text: "Anyways, that's all for this tutorial. See you in the next one!"}]);
+	  {x: 100, y: 300, w: 300, text: "Anyways, that's all for this tutorial. See you in the next one!"}], 3);
   } else if (name == "the piercer") {
   	beginTutorialLevel(8, 8,
     [{item: "generator", amount: 2}, {item: "piercer", amount: 1}],
-	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  [{x: 4, y: 1, type: "p2 base", variant: 0, direction: "up", player: 2},
 	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
-	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 5, y: 8, type: "p1 base", variant: 0, direction: "up", player: 1},
 	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
 	  {x: 4, y: 4, type: "harvester", variant: 0, direction: "down", player: 2},
 	  {x: 4, y: 3, type: "generator", variant: 0, direction: "up", player: 2},
@@ -12751,13 +14924,13 @@ var beginTuto = function(name) {
 	  {x: 50, y: 300, w: 400, text: "The piercer works very similarly to the chipper in that sequencing it converts energy items into stored energy, which it uses to fire."},
 	  {x: 100, y: 300, w: 300, text: "Now, go ahead and sequence the generators and the piercer, and activate the piercer."},
 	  {x: 50, y: 300, w: 400, text: "Pew! The piercer is great for situations like this where there are many pieces in a line, or when there are objects blocking the opponent's base."},
-	  {x: 150, y: 300, w: 200, text: "Anyways, that concludes this tutorial. See you!"}]);
+	  {x: 150, y: 300, w: 200, text: "Anyways, that concludes this tutorial. See you!"}], 4);
   } else if (name == "the alpha ray") {
   	beginTutorialLevel(8, 8,
     [{item: "generator", amount: 2}, {item: "alpha ray", amount: 1}],
-	  [{x: 4, y: 1, type: "p2 base info", variant: 0, direction: "up", player: 2},
+	  [{x: 4, y: 1, type: "p2 base", variant: 0, direction: "up", player: 2},
 	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
-	  {x: 5, y: 8, type: "p1 base info", variant: 0, direction: "up", player: 1},
+	  {x: 5, y: 8, type: "p1 base", variant: 0, direction: "up", player: 1},
 	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
     {x: 8, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"},
     {x: 1, y: 4, type: "gold", variant: 0, direction: "up", player: "resource"},
@@ -12765,13 +14938,231 @@ var beginTuto = function(name) {
 	  {x: 5, y: 5, type: "rock", variant: 0, direction: "up", player: "resource"}], 
 	  [],
 	  [{x: 100, y: 300, w: 300, text: "Welcome to the alpha ray tutorial. Click me to progress!"},
-    {x: 60, y: 300, w: 380, text: "The alpha ray"},
-    {x: 120, y: 300, w: 180, text: "To start, place one right here, facing up.", indicator: {x: 273, y: 197, w: 29, h: 32, on: true}},
-	  {x: 100, y: 300, w: 300, text: "Next, place 2 generators adjacent to the piercer, with each one outputting into it."},
-	  {x: 50, y: 300, w: 400, text: "The piercer works very similarly to the chipper in that sequencing it converts energy items into stored energy, which it uses to fire."},
-	  {x: 100, y: 300, w: 300, text: "Now, go ahead and sequence the generators and the piercer, and activate the piercer."},
-	  {x: 50, y: 300, w: 400, text: "Pew! The piercer is great for situations like this where there are many pieces in a line, or when there are objects blocking the opponent's base."},
-	  {x: 150, y: 300, w: 200, text: "Anyways, that concludes this tutorial. See you!"}]);
+	  {x: 50, y: 300, w: 400, text: "Just as some background, this is one of 3 pieces in the turn 4 and 6 unlock pools, with the other options being the piercer and mosquito."},
+    {x: 100, y: 300, w: 300, text: "The alpha ray is another tier 1 attacking piece, using 2 energy to shoot a 2 damage non-piercing beam."},
+    {x: 100, y: 300, w: 300, text: "Additionally, the alpha ray cannot hit the tile directly in front of itself."},
+	  {x: 100, y: 300, w: 300, text: "To use this fact to our advantage, go ahead and place the alpha ray here, facing up.", indicator: {x: 273, y: 198, w: 29, h: 29, on: true}},
+	  {x: 100, y: 300, w: 300, text: "When it fires, this alpha ray will skip over the tree in front of it, hitting the opponent's base instead."},
+	  {x: 50, y: 300, w: 400, text: "Other than that, the alpha ray is nearly identical to the piercer. If you want to practice, try using generators to load and fire the alpha ray."},
+	  {x: 50, y: 300, w: 400, text: "Anyways, that concludes this tutorial. See you in the next one!"}], 4);
+  } else if (name == "the mosquito") {
+  	beginTutorialLevel(8, 8,
+    [{item: "mosquito", amount: 4}],
+	  [{x: 4, y: 1, type: "p2 base", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 8, type: "p1 base", variant: 0, direction: "up", player: 1},
+	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
+    {x: 8, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"},
+    {x: 1, y: 4, type: "gold", variant: 0, direction: "up", player: "resource"},
+	  {x: 3, y: 6, type: "polluter stack", variant: 0, direction: "down", player: 1},
+	  {x: 3, y: 7, type: "polluter input", variant: 0, direction: "up", player: 1}], 
+	  [{type: "item", x: 3, y: 7, value: "wood"},
+	  {type: "item", x: 3, y: 7, value: "wood"}],
+	  [{x: 100, y: 300, w: 300, text: "Welcome to the mosquito tutorial. Click me to progress!"},
+    {x: 100, y: 300, w: 300, text: "The mosquito is a cheap single-use missile with 1 hp, requiring 1 energy to fire. It can also auto-output."},
+    {x: 100, y: 300, w: 300, text: "It deals 1 damage when fired, which increases to 2 if it is left on the board for at least 1 turn."},
+	  {x: 50, y: 300, w: 400, text: "This piece is great for burst barrages, or future planning / insurance. Today, we'll be constructing a barrage!"},
+	  {x: 100, y: 300, w: 300, text: "To start, place the 4 mosquitos like this to allow the polluter to route energy into them.", indicator: {x: 273, y: 146, w: 31, h: 108, on: true}},
+	  {x: 100, y: 300, w: 300, text: "Next, make this mosquito output into the topmost one to get it the energy it needs.", indicator: {x: 271, y: 172, w: 32, h: 32, on: true}},
+	  {x: 50, y: 300, w: 400, text: "Now, let's set up routing. Go to the polluter's smokestack component and make it give 1 energy to each mosquito, and 1 extra to the one that's auto-outputting."},
+	  {x: 50, y: 300, w: 400, text: "Next, we can sequence! First, convert the wood to energy in the polluter, then sequence the smokestack, and then sequence all of the mosquitos from bottom to top."},
+	  {x: 50, y: 300, w: 400, text: "Now, you can fire the mosquitos! Remember to start from the top, as otherwise they will crash into each other."},
+	  {x: 100, y: 300, w: 300, text: "Anyways, that concludes this tutorial. See you in the next one!"}], 4);
+  } else if (name == "the passive healer") {
+  	beginTutorialLevel(8, 8,
+    [{item: "passive healer", amount: 2}],
+	  [{x: 4, y: 1, type: "p2 base", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 8, type: "p1 base", variant: 0, direction: "up", player: 1},
+	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
+    {x: 8, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"},
+    {x: 1, y: 4, type: "gold", variant: 0, direction: "up", player: "resource"},
+	  {x: 5, y: 3, type: "piercer", variant: 0, direction: "down", player: 2},
+	  {x: 4, y: 3, type: "generator", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 2, type: "generator", variant: 0, direction: "up", player: 2}], 
+	  [],
+	  [{x: 100, y: 300, w: 300, text: "Welcome to the passive healer tutorial. Click me to progress!"},
+    {x: 100, y: 300, w: 300, text: "The passive healer is unlocked automatically on turn 5, along with the alloy healer and firing array bp."},
+	  {x: 100, y: 300, w: 300, text: "To start, go ahead and place one right here.", indicator: {x: 270, y: 222, w: 34, h: 32, on: true}},
+	  {x: 40, y: 300, w: 420, text: "When sequenced, it will progress its counter by 1. If activated when the counter is at 2, it resets to 0 and heals all units in this area (not including itself) by 1 hp. (the counter starts at 1)", indicator: {x: 248, y: 196, w: 80, h: 82, on: true}},
+	  {x: 100, y: 300, w: 300, text: "To counter this piercer, go ahead and place another passive healer right here, and sequence both of them.", indicator: {x: 298, y: 222, w: 30, h: 30, on: true}},
+	  {x: 50, y: 300, w: 400, text: "This setup allows the base to be healed each turn, with the damage hitting one of the healers being partially mitigated by the other's healing."},
+	  {x: 50, y: 300, w: 400, text: "Now, you can activate both of them to heal each other and the base. Each one will heal the base by 2, as each healer encompasses 2 base tiles."},
+	  {x: 100, y: 300, w: 300, text: "Anyways, that's the end of this tutorial. See you later!"}], 6);
+  } else if (name == "the alloy healer") {
+  	beginTutorialLevel(8, 8,
+    [{item: "alloy healer", amount: 2}, {item: "pipe", amount: 1}],
+	  [{x: 4, y: 1, type: "p2 base", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 8, type: "p1 base", variant: 0, direction: "up", player: 1},
+	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
+    {x: 8, y: 4, type: "gold", variant: 0, direction: "up", player: "resource"},
+    {x: 1, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"},
+	  {x: 1, y: 6, type: "harvester", variant: 0, direction: "up", player: 1},
+	  {x: 1, y: 7, type: "generator", variant: 0, direction: "up", player: 1},
+	  {x: 2, y: 7, type: "smelter info", variant: 0, direction: "right", player: 1},
+	  {x: 3, y: 6, type: "smelter output", variant: 0, direction: "left", player: 1},
+	  {x: 2, y: 6, type: "smelter input", variant: 0, direction: "down", player: 1},
+	  {x: 3, y: 7, type: "smelter input", variant: 0, direction: "up", player: 1}],
+	  [],
+	  [{x: 100, y: 300, w: 300, text: "Welcome to the alloy healer tutorial. Click me to progress!"},
+    {x: 100, y: 300, w: 300, text: "The alloy healer is a cheap piece which heals cardinally adjacent tiles by 1 whenever it auto-outputs an alloy item."},
+	{x: 50, y: 300, w: 400, text: "This makes it good for setups involving the smelter, letting you get some cheap base healing in while fortifying other tiles around your base."},
+	{x: 50, y: 300, w: 400, text: "Keep in mind, however, that you cannot repackage pieces that have already been healed or damaged."},
+	  {x: 100, y: 300, w: 300, text: "To start, make the generator output into the harvester, and make the harvester output into the smelter."},
+	  {x: 100, y: 300, w: 300, text: "Next, place both alloy healers here, and then put a pipe going from the smelter to the first healer.", indicator: {x: 272, y: 221, w: 57, h: 32, on: true}},
+	  {x: 100, y: 300, w: 300, text: "Now, make the alloy healers auto-output such that the alloy goes from one to the next, and then into the base."},
+	  {x: 100, y: 300, w: 300, text: "Cool, now we can sequence! Try doing this on your own, but I'll put the order on the next slide if you get stuck."},
+	  {x: 100, y: 300, w: 300, text: "Order: generator, harvester, smelter, pipe, first healer, second healer."},
+	  {x: 50, y: 300, w: 400, text: "If you want, you can go to the scan menu to see the health of the base. Otherwise, that concludes this tutorial. See you in the next one!"}], 6);
+  } else if (name == "the firing array") {
+  	beginTutorialLevel(8, 8,
+    [{item: "harvester", amount: 5}, {item: "generator", amount: 5}, {item: "pipe", amount: 3}],
+	  [{x: 4, y: 1, type: "p2 base", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 8, type: "p1 base", variant: 0, direction: "up", player: 1},
+	  {x: 4, y: 8, type: "p1 base storage", variant: 0, direction: "up", player: 1},
+	  {x: 2, y: 6, type: "rock", variant: 0, direction: "up", player: "resource"},
+	  {x: 3, y: 4, type: "rock", variant: 0, direction: "up", player: "resource"},
+	  {x: 4, y: 5, type: "rock", variant: 0, direction: "up", player: "resource"},
+	  {x: 6, y: 5, type: "rock", variant: 0, direction: "up", player: "resource"},
+	  {x: 8, y: 5, type: "rock", variant: 0, direction: "up", player: "resource"},
+	  {x: 5, y: 6, type: "firing array bp", variant: 0, direction: "up", player: 1},
+	  {x: 3, y: 6, type: "jumper", variant: 0, direction: "right", player: 1},
+	  {x: 7, y: 6, type: "jumper", variant: 0, direction: "left", player: 1}],
+	  [],
+	  [{x: 100, y: 300, w: 300, text: "Welcome to the firing array bp tutorial. Click me to progress!"},
+    {x: 100, y: 300, w: 300, text: "This is a powerfull but hard to use piece, using stone to create chippers or alpha rays in front of itself.", indicator: {x: 298, y: 198, w: 30, h: 30, on: true}},
+	{x: 50, y: 300, w: 400, text: "It can only be activated when its inventory is full of stone, in which case it consumes 1 stone to place attacking pieces in each of these tiles that is empty.", indicator: {x: 245, y: 172, w: 132, h: 32, on: true}},
+	{x: 20, y: 300, w: 460, text: "If all tiles are empty, it consumes all stone and places all 5 turrets. The middle and edge tiles will be alpha rays, and the other 2 (where the rocks are) will be chippers, with each new piece having 2 stored energy.", indicator: {x: 245, y: 172, w: 132, h: 32, on: true}},
+	{x: 20, y: 300, w: 460, text: "To begin, I have a bit of a challenge: set up 5 harvesters with generators, with all of them able to send their stone to the firing array. If you mess up, just go back to reset the tutorial."},
+	{x: 100, y: 300, w: 300, text: "Once you've figured out how to do that, go ahead and send 4 of the 5 available stone to the firing array."},
+	{x: 100, y: 300, w: 300, text: "Now that that's done, block off this tile (if you haven't already) with a pipe", indicator: {x: 247, y: 170, w: 34, h: 35, on: true}},
+	{x: 50, y: 300, w: 400, text: "Next, do the same with this tile. Blocking these tiles prevents the firing array from placing turrets in places we don't want.", indicator: {x: 348, y: 172, w: 29, h: 29, on: true}},
+	  {x: 100, y: 300, w: 300, text: "Now, you can activate the firing array. It should create 1 alpha ray in front of itself and consume 1 of its 4 stone."},
+	  {x: 100, y: 300, w: 300, text: "Next, I'm gonna show you how to activate this ability multiple times per turn. First, fire the alpha ray that was just made."},
+	  {x: 100, y: 300, w: 300, text: "Once you've done that, go to the delete menu (press X), and demolish the alpha ray we just made."},
+	  {x: 100, y: 300, w: 300, text: "Doing this makes space for a second alpha ray. First, though, we must put another stone into the firing array."},
+	  {x: 100, y: 300, w: 300, text: "Using your 5th stone setup that you've created, refill the firing array and activate it again."},
+	  {x: 100, y: 300, w: 300, text: "That's the power of this piece! Usually, it will take much longer to get to this point, but I've sped things up for you :3"},
+	  {x: 100, y: 300, w: 300, text: "With more planning and perhaps different pieces, you could link up even more stone and do this more times!"},
+	  {x: 100, y: 300, w: 300, text: "This is as far as we're gonna get right now though. Nice job getting through this one, and I'll see you later."}], 6);
+  } else if (name == "the devastator") {
+  	beginTutorialLevel(10, 10,
+    [{item: "devastator", amount: 1}, {item: "generator", amount: 5}, {item: "jumper", amount: 1}],
+	  [{x: 4, y: 1, type: "p2 base", variant: 0, direction: "up", player: 2},
+	  {x: 7, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 1, type: "p2 base expansion", variant: {info: {x: 12, y: 4}, storage: {x: 15, y: 4}}, direction: "up", player: 2},
+	  {x: 6, y: 1, type: "p2 base expansion", variant: {info: {x: 12, y: 4}, storage: {x: 15, y: 4}}, direction: "right", player: 2},
+	  {x: 5, y: 2, type: "p2 base expansion", variant: {info: {x: 12, y: 4}, storage: {x: 15, y: 4}}, direction: "left", player: 2},
+	  {x: 6, y: 2, type: "p2 base expansion", variant: {info: {x: 12, y: 4}, storage: {x: 15, y: 4}}, direction: "down", player: 2},
+	  {x: 7, y: 10, type: "p1 base", variant: 0, direction: "up", player: 1},
+	  {x: 4, y: 10, type: "p1 base storage", variant: 0, direction: "up", player: 1},
+	  {x: 5, y: 9, type: "p1 base expansion", variant: {info: {x: 15, y: 13}, storage: {x: 12, y: 13}}, direction: "up", player: 1},
+	  {x: 6, y: 9, type: "p1 base expansion", variant: {info: {x: 15, y: 13}, storage: {x: 12, y: 13}}, direction: "right", player: 1},
+	  {x: 5, y: 10, type: "p1 base expansion", variant: {info: {x: 15, y: 13}, storage: {x: 12, y: 13}}, direction: "left", player: 1},
+	  {x: 6, y: 10, type: "p1 base expansion", variant: {info: {x: 15, y: 13}, storage: {x: 12, y: 13}}, direction: "down", player: 1},
+	  {x: 5, y: 5, type: "rock", variant: 0, direction: "up", player: "resource"},
+	  {x: 6, y: 5, type: "rock", variant: 0, direction: "up", player: "resource"},
+	  {x: 5, y: 6, type: "rock", variant: 0, direction: "up", player: "resource"},
+	  {x: 6, y: 6, type: "rock", variant: 0, direction: "up", player: "resource"},
+	  {x: 1, y: 4, type: "gold", variant: 0, direction: "up", player: "resource"},
+	  {x: 2, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"},
+	  {x: 9, y: 6, type: "gold", variant: 0, direction: "up", player: "resource"},
+	  {x: 10, y: 7, type: "gold", variant: 0, direction: "up", player: "resource"}],
+	  [],
+	  [{x: 100, y: 325, w: 300, text: "Welcome to the devastator tutorial. Click me to progress!"},
+	  {x: 100, y: 325, w: 300, text: "The devastator is a weapon that uses 5 energy to shoot a 3 damage piercing beam with a long range."},
+	  {x: 100, y: 325, w: 200, text: "To begin, let's place it right here.", indicator: {x: 323, y: 223, w: 29, h: 28, on: true}},
+	  {x: 50, y: 325, w: 400, text: "Next, try to use auto- outputting and your jumper to make all 5 generators get their energy to the devastator."},
+	  {x: 50, y: 325, w: 400, text: "Once you've done that, go ahead and sequence the generators and the devastator. (remember, the jumper can only transport 1 item at a time!)"},
+	  {x: 100, y: 325, w: 200, text: "Now, go ahead and fire the devastator!"},
+	  {x: 70, y: 325, w: 360, text: "As you can see, it destroyed all of the rocks in its path. Also, because it hit 2 base pieces, it did 6 damage instead of just 3."},
+	  {x: 70, y: 325, w: 360, text: "Anyways, that's the end of this tutorial. See you in the next one!"}], 8);
+  } else if (name == "the cannon") {
+  	beginTutorialLevel(10, 10,
+    [{item: "cannon", amount: 1}, {item: "harvester", amount: 2}, {item: "generator", amount: 2}, {item: "pipe", amount: 2}],
+	  [{x: 4, y: 1, type: "p2 base", variant: 0, direction: "up", player: 2},
+	  {x: 7, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 1, type: "p2 base expansion", variant: {info: {x: 12, y: 4}, storage: {x: 15, y: 4}}, direction: "up", player: 2},
+	  {x: 6, y: 1, type: "p2 base expansion", variant: {info: {x: 12, y: 4}, storage: {x: 15, y: 4}}, direction: "right", player: 2},
+	  {x: 5, y: 2, type: "p2 base expansion", variant: {info: {x: 12, y: 4}, storage: {x: 15, y: 4}}, direction: "left", player: 2},
+	  {x: 6, y: 2, type: "p2 base expansion", variant: {info: {x: 12, y: 4}, storage: {x: 15, y: 4}}, direction: "down", player: 2},
+	  {x: 7, y: 10, type: "p1 base", variant: 0, direction: "up", player: 1},
+	  {x: 4, y: 10, type: "p1 base storage", variant: 0, direction: "up", player: 1},
+	  {x: 5, y: 9, type: "p1 base expansion", variant: {info: {x: 15, y: 13}, storage: {x: 12, y: 13}}, direction: "up", player: 1},
+	  {x: 6, y: 9, type: "p1 base expansion", variant: {info: {x: 15, y: 13}, storage: {x: 12, y: 13}}, direction: "right", player: 1},
+	  {x: 5, y: 10, type: "p1 base expansion", variant: {info: {x: 15, y: 13}, storage: {x: 12, y: 13}}, direction: "left", player: 1},
+	  {x: 6, y: 10, type: "p1 base expansion", variant: {info: {x: 15, y: 13}, storage: {x: 12, y: 13}}, direction: "down", player: 1},
+	  {x: 5, y: 5, type: "rock", variant: 0, direction: "up", player: "resource"},
+	  {x: 6, y: 5, type: "rock", variant: 0, direction: "up", player: "resource"},
+	  {x: 5, y: 6, type: "rock", variant: 0, direction: "up", player: "resource"},
+	  {x: 6, y: 6, type: "rock", variant: 0, direction: "up", player: "resource"},
+	  {x: 1, y: 4, type: "gold", variant: 0, direction: "up", player: "resource"},
+	  {x: 2, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"},
+	  {x: 9, y: 6, type: "gold", variant: 0, direction: "up", player: "resource"},
+	  {x: 10, y: 7, type: "gold", variant: 0, direction: "up", player: "resource"}],
+	  [],
+	  [{x: 100, y: 325, w: 300, text: "Welcome to the cannon tutorial. Click me to progress!"},
+	  {x: 100, y: 325, w: 300, text: "The cannon is a weapon using stone or gold to fire a cannonball diagonally."},
+	  {x: 50, y: 325, w: 400, text: "Shooting stone deals 2 damage, and shooting gold deals 3 damage. Also, cannons can be shot an unlimited amount of times per turn."},
+	  {x: 100, y: 325, w: 300, text: "To start, place the cannon right here, pointing at the opponent's base.", indicator: {x: 373, y: 172, w: 29, h: 31, on: true}},
+	  {x: 100, y: 325, w: 300, text: "Next, place a harvester here, facing the rock and outputting into the cannon.", indicator: {x: 348, y: 172, w: 30, h: 30, on: true}},
+	  {x: 100, y: 325, w: 300, text: "After that, place another harvester here, facing the gold and outputting into the cannon as well.", indicator: {x: 373, y: 197, w: 29, h: 32, on: true}},
+	  {x: 50, y: 325, w: 400, text: "Finally, place a generator next to each harvester and have the generators output into their respective harvesters."},
+	  {x: 100, y: 325, w: 300, text: "Next, we can sequence both of the harvester setups to give the cannon the ammo it needs to fire."},
+	  {x: 50, y: 275, w: 400, text: "Now, enter the scan menu and click on the cannon to fire it using the 'activate' button. You can switch from firing stone to gold using the 'change mode' button."},
+	  {x: 50, y: 300, w: 400, text: "Nice! In an actual game, the base would have 10 health at this point so this wouldn't be a 1-shot, but this setup is still quite powerful."},
+	  {x: 100, y: 325, w: 300, text: "Anyways, that's all for this tutorial. See you in the next one!"}], 8);
+  } else if (name == "the drill m") {
+  	beginTutorialLevel(10, 10,
+    [{item: "drill m", amount: 3}, {item: "generator", amount: 6}, {item: "pipe", amount: 6}, {item: "alloy healer", amount: 2}, {item: "cannon", amount: 1}],
+	  [{x: 4, y: 1, type: "p2 base", variant: 0, direction: "up", player: 2},
+	  {x: 7, y: 1, type: "p2 base storage", variant: 0, direction: "up", player: 2},
+	  {x: 5, y: 1, type: "p2 base expansion", variant: {info: {x: 12, y: 4}, storage: {x: 15, y: 4}}, direction: "up", player: 2},
+	  {x: 6, y: 1, type: "p2 base expansion", variant: {info: {x: 12, y: 4}, storage: {x: 15, y: 4}}, direction: "right", player: 2},
+	  {x: 5, y: 2, type: "p2 base expansion", variant: {info: {x: 12, y: 4}, storage: {x: 15, y: 4}}, direction: "left", player: 2},
+	  {x: 6, y: 2, type: "p2 base expansion", variant: {info: {x: 12, y: 4}, storage: {x: 15, y: 4}}, direction: "down", player: 2},
+	  {x: 7, y: 10, type: "p1 base", variant: 0, direction: "up", player: 1},
+	  {x: 4, y: 10, type: "p1 base storage", variant: 0, direction: "up", player: 1},
+	  {x: 5, y: 9, type: "p1 base expansion", variant: {info: {x: 15, y: 13}, storage: {x: 12, y: 13}}, direction: "up", player: 1},
+	  {x: 6, y: 9, type: "p1 base expansion", variant: {info: {x: 15, y: 13}, storage: {x: 12, y: 13}}, direction: "right", player: 1},
+	  {x: 5, y: 10, type: "p1 base expansion", variant: {info: {x: 15, y: 13}, storage: {x: 12, y: 13}}, direction: "left", player: 1},
+	  {x: 6, y: 10, type: "p1 base expansion", variant: {info: {x: 15, y: 13}, storage: {x: 12, y: 13}}, direction: "down", player: 1},
+	  {x: 5, y: 5, type: "rock", variant: 0, direction: "up", player: "resource"},
+	  {x: 6, y: 5, type: "rock", variant: 0, direction: "up", player: "resource"},
+	  {x: 5, y: 6, type: "rock", variant: 0, direction: "up", player: "resource"},
+	  {x: 6, y: 6, type: "rock", variant: 0, direction: "up", player: "resource"},
+	  {x: 1, y: 7, type: "gold", variant: 0, direction: "up", player: "resource"},
+	  {x: 2, y: 6, type: "gold", variant: 0, direction: "up", player: "resource"},
+	  {x: 9, y: 5, type: "gold", variant: 0, direction: "up", player: "resource"},
+	  {x: 10, y: 4, type: "gold", variant: 0, direction: "up", player: "resource"}],
+	  [],
+	  [{x: 100, y: 325, w: 300, text: "Welcome to the drill m tutorial. Click me to progress!"},
+	  {x: 100, y: 325, w: 300, text: "The drill m is an upgrade of sorts to the drill s, with new and improved abilities."},
+	  {x: 50, y: 325, w: 400, text: "The drill m has 3 modes: 1 stone & 1 gold, 3 stone, and 1 alloy. To mine these, it uses 2 energy."},
+	  {x: 100, y: 325, w: 300, text: "To start, place a drill m here, with the batteries facing up and left.", indicator: {x: 247, y: 271, w: 32, h: 32, on: true}},
+	  {x: 100, y: 325, w: 300, text: "For the drill m, energy must be inputted to the batteries and not the main body."},
+	  {x: 50, y: 325, w: 400, text: "Now, place 2 generators to the left of both batteries, with each one outputting to their respective battery."},
+	  {x: 20, y: 325, w: 460, text: "By default, the drill m mines 1 stone and 1 gold, which is what we want. To get it to base, place 2 pipes going from the drill m body to the base."},
+	  {x: 100, y: 325, w: 300, text: "Now, you can activate this section. Make sure to first do generators, then drill body, then pipes."},
+	  {x: 50, y: 325, w: 400, text: "Cool, Let's move onto the second mode now. Place another drill m here, with the batteries facing left and down.", indicator: {x: 273, y: 223, w: 31, h: 29, on: true}},
+	  {x: 20, y: 325, w: 460, text: "Now, let's do the same thing and place 2 generators, this time having them be above and to the left of the leftmost battery (here). Remember to auto-out!", indicator: {x: 248, y: 222, w: 30, h: 30, on: true}},
+	  {x: 50, y: 325, w: 400, text: "Next, place 2 alloy healers here, and make them output from one to the other, then to the base.", indicator: {x: 299, y: 249, w: 55, h: 28, on: true}},
+	  {x: 75, y: 325, w: 350, text: "Finally, place a pipe here from the drill m body to the leftmost alloy healer.", indicator: {x: 298, y: 222, w: 30, h: 31, on: true}},
+	  {x: 20, y: 325, w: 460, text: "As you may have guessed, we're gonna be using the alloy mode for this drill. Go to the scan menu and change the drill's mode to '1 alloy'."},
+	  {x: 50, y: 325, w: 400, text: "Finally, we can sequence this system the same way we did before, only this time using the alloy healers to move the alloy."},
+	  {x: 50, y: 325, w: 400, text: "Great! As you can see, the drill m can be used to enable alloy strategies later in the game if you didn't use the smelter."},
+	  {x: 50, y: 325, w: 400, text: "Now, it's time for one last thing. To start, place a drill m here, with at least 1 battery facing down.", indicator: {x: 373, y: 223, w: 29, h: 29, on: true}},
+	  {x: 100, y: 325, w: 300, text: "Next, place the cannon here, facing the opponent's base.", indicator: {x: 373, y: 171, w: 29, h: 32, on: true}},
+	  {x: 100, y: 325, w: 300, text: "Now, power the drill m with 2 generators outputting into either battery."},
+	  {x: 100, y: 325, w: 300, text: "Next, go to the scan menu and switch the drill m's mode to '3 stone'.", indicator: {x: 373, y: 223, w: 29, h: 29, on: true}},
+	  {x: 100, y: 325, w: 300, text: "Now, sequence the system and I'll show a new method of bringing the stone to the cannon."},
+	  {x: 100, y: 325, w: 300, text: "First, place a pipe connecting the drill m body to the cannon, and sequence it."},
+	  {x: 100, y: 325, w: 300, text: "Next, delete the pipe and do the same thing 2 more times."},
+	  {x: 100, y: 325, w: 300, text: "This strategy is quite wasteful, but is very useful for winning the game quickly."},
+	  {x: 20, y: 325, w: 460, text: "One more thing before you go: the batteries have an independent health from the drill, meaning you can destroy them without harming the rest of the drill."},
+	  {x: 100, y: 325, w: 300, text: "Anyways, that's all for now. See you later!"}], 8);
   }
 }
 
@@ -12799,13 +15190,68 @@ var tutoIcon = function(x, y, icon) {
   ctx.strokeRect((x - 15) * sf, (y - 15) * sf, 30 * sf, 30 * sf);
 }
 
-var beginTutorialLevel = function(bw, bh, inv, ps, special, ui) {
+var beginTutorialLevel = function(bw, bh, inv, ps, special, ui, t) {
+	p1.scrap = 40;
   currentTips = ui;
   whereAt = "playing";
   isMultiplayer = false;
-  var b = new platform(8, 3, bw, bh, "main");
+	turn = t;
+	if (turn >= 7) {
+		var p1pipecost = [
+        [12, 10, 5, 2, 0, 0, 0, 0, 0, 0], 
+        [12, 10, 5, 2, 0, 0, 0, 0, 0, 0], 
+        [12, 10, 5, 2, 0, 0, 0, 0, 0, 0], 
+        [12, 10, 5, 2, 0, 0, 0, 0, 0, 0], 
+        [12, 10, 5, 2, 0, 0, 0, 0, 0, 0], 
+        [12, 10, 5, 2, 0, 0, 0, 0, 0, 0], 
+        [12, 10, 5, 2, 0, 0, 0, 0, 0, 0],
+        [12, 10, 5, 2, 0, 0, 0, 0, 0, 0],
+        [12, 10, 5, 2, 0, 0, 0, 0, 0, 0], 
+        [12, 10, 5, 2, 0, 0, 0, 0, 0, 0]];
+        var p2pipecost = [
+        [0, 0, 0, 0, 0, 0, 2, 5, 10, 12], 
+        [0, 0, 0, 0, 0, 0, 2, 5, 10, 12], 
+        [0, 0, 0, 0, 0, 0, 2, 5, 10, 12], 
+        [0, 0, 0, 0, 0, 0, 2, 5, 10, 12], 
+        [0, 0, 0, 0, 0, 0, 2, 5, 10, 12], 
+        [0, 0, 0, 0, 0, 0, 2, 5, 10, 12], 
+        [0, 0, 0, 0, 0, 0, 2, 5, 10, 12],
+        [0, 0, 0, 0, 0, 0, 2, 5, 10, 12],
+        [0, 0, 0, 0, 0, 0, 2, 5, 10, 12], 
+        [0, 0, 0, 0, 0, 0, 2, 5, 10, 12]];
+        var a = 5;
+        var b = 8;
+        var c = 10;
+        var d = 16;
+        var e = 20;
+        var f = 28;
+        var p1prodcost = [
+        [f, e, d, c, b, a, 0, 0, 0, 0], 
+        [f, e, d, c, b, a, 0, 0, 0, 0],
+        [f, e, d, c, b, a, 0, 0, 0, 0],
+        [f, e, d, c, b, a, 0, 0, 0, 0],
+        [f, e, d, c, b, a, 0, 0, 0, 0],
+        [f, e, d, c, b, a, 0, 0, 0, 0],
+        [f, e, d, c, b, a, 0, 0, 0, 0],
+        [f, e, d, c, b, a, 0, 0, 0, 0],
+        [f, e, d, c, b, a, 0, 0, 0, 0],
+        [f, e, d, c, b, a, 0, 0, 0, 0]]
+        var p2prodcost = [
+        [0, 0, 0, 0, a, b, c, d, e, f], 
+        [0, 0, 0, 0, a, b, c, d, e, f], 
+        [0, 0, 0, 0, a, b, c, d, e, f], 
+        [0, 0, 0, 0, a, b, c, d, e, f], 
+        [0, 0, 0, 0, a, b, c, d, e, f], 
+        [0, 0, 0, 0, a, b, c, d, e, f], 
+        [0, 0, 0, 0, a, b, c, d, e, f], 
+        [0, 0, 0, 0, a, b, c, d, e, f], 
+        [0, 0, 0, 0, a, b, c, d, e, f], 
+        [0, 0, 0, 0, a, b, c, d, e, f]]
+        var b = new platform(8, 3, bw, bh, "main", {tiles: {p1: {pipe: {cost: p1pipecost}, production: {cost: p1prodcost}}, p2: {pipe: {cost: p2pipecost}, production: {cost: p2prodcost}}}});
+	} else {
+		var b = new platform(8, 3, bw, bh, "main");
+	}
   platforms = [b];
-
   for(var i = 0; i < ps.length; i++) {
     var p = new piece(ps[i].x + 8, ps[i].y + 3, ps[i].type, ps[i].variant, ps[i].direction, ps[i].player, "main");
     b.grid[ps[i].x - 1][ps[i].y - 1] = p;
@@ -13166,7 +15612,7 @@ var keyPresses = function() {
   }
 };
 
-var messages = [{player: "gilbert", msg: "fuck you asshole", time: "3:00 pm"}, {player: "gilbert", msg: "fuck you asshole", time: "3:00 pm"}, {player: "gilbert", msg: "fuck you asshole", time: "3:00 pm"}, {player: "gilbert", msg: "fuck you asshole", time: "3:00 pm"}, {player: "gilbert", msg: "fuck you asshole", time: "3:00 pm"}, {player: "gilbert", msg: "fuck you asshole", time: "3:00 pm"}, {player: "gilbert", msg: "fuck you asshole", time: "3:00 pm"}, {player: "gilbert", msg: "fuck you asshole", time: "3:00 pm"}, {player: "gilbert", msg: "fuck you asshole", time: "3:00 pm"}, {player: "gilbert", msg: "fuck you asshole", time: "3:00 pm"}, {player: "gilbert", msg: "fuck you asshole", time: "3:00 pm"}, {player: "gilbert", msg: "fuck you asshole", time: "3:00 pm"}, {player: "gilbert", msg: "fuck you asshole", time: "3:00 pm"}];
+var messages = [];
 var messageOffset = 0;
 var currentMessage = "";
 
@@ -13463,6 +15909,10 @@ var handleAction = function(action) {
 			if (p) {
 				p.platform.grid[p.x - 1][p.y - 1].inventory.splice(d.index, 1);
 			}
+		} else if (action.type === "makeProjectile") {
+			var d = action.data;
+			var p = new proj(d.x, d.y, d.dmg, d.type, d.level, d.other);
+			projs.push(p);
 		}
 	}
 }
@@ -13977,7 +16427,7 @@ if (whereAt == "mainMenu") {
 
         var t = accessPoint(14, 12, "main");
         if (t) {
-          if (t.type == "p1 base info") {
+          if (t.type == "p1 base") {
             t.health += 5;
           } else {
           console.log(t.type);
@@ -13988,7 +16438,7 @@ if (whereAt == "mainMenu") {
 
         var t = accessPoint(11, 3, "main");
         if (t) {
-          if (t.type == "p2 base info") {
+          if (t.type == "p2 base") {
             t.health += 5;
           } else {
           console.log(t.type);
