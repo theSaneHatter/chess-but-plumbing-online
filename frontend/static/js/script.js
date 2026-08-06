@@ -200,7 +200,8 @@ var directions = {
   a: false,
   shift: false,
   up: false,
-  down: false
+  down: false,
+  ctrl: false
 };
 var rotActivated = false;
 var newKey = false;
@@ -288,11 +289,11 @@ addEventListener("keydown", function(e) {
   	} else if (e.code == "ShiftLeft") {
   	  directions.shift = true;
   	} else if (e.code == "ControlLeft") {
-  	  if (underToggle) {
-  	    underToggle = false;
-  	  } else {
-  	    underToggle = true;
-  	  }
+	  if (directions.ctrl) {
+		directions.ctrl = false;
+	  } else {
+  	  	directions.ctrl = true;
+	  }
   	}
   }
 	if (e.code == "Semicolon") {
@@ -322,7 +323,7 @@ addEventListener("keydown", function(e) {
 
 
 addEventListener("keyup", function(e) {
-	if (e.code === "KeyT") {
+  if (e.code === "KeyT") {
   	tPress = false;
   } else if (e.code == "Space") {
     md = false;
@@ -416,6 +417,28 @@ var platform = function(x, y, w, h, level, other) {
     if (other.tiles) {
       this.tiles = other.tiles;
     }
+	
+	this.hasOffset = false;
+	this.xOffset = 0;
+	this.yOffset = 0;
+	
+	if (other.xOffset) {
+		this.hasOffset = true;
+		this.xOffset = other.xOffset;
+	}
+	
+	if (other.yOffset) {
+		this.hasOffset = true;
+		this.yOffset = other.yOffset;
+	}
+	
+	this.hasSymbols = false;
+	this.symbols = [];
+	
+	if (other.symbols) {
+		this.hasSymbols = true;
+		this.symbols = other.symbols;
+	}
   }
 
 
@@ -452,6 +475,10 @@ platform.prototype.render = function() {
       this.t ++;
     }
     
+  }
+  if (this.hasOffset) {
+  	ox += this.xOffset;
+	oy += this.yOffset;
   }
   this.x += ox;
   this.y += oy;
@@ -531,7 +558,7 @@ platform.prototype.render = function() {
   }
   for(var ist = 0; ist < this.w; ist ++) {
     for(var jst = 0; jst < this.h; jst ++) {
-      if (((this.x - ox) + ist + (((this.y - oy) + jst) % 2)) % 2 == 1) {
+      if ((Math.round(this.x - ox) + ist + ((Math.round(this.y - oy) + jst) % 2)) % 2 == 1) {
         ctx.fillStyle = "rgb(130, 50, 20)";
       } else {
         ctx.fillStyle = "rgb(240, 200, 140)";
@@ -580,6 +607,12 @@ platform.prototype.render = function() {
       }
     }
   }
+  if (this.hasSymbols) {
+  	for(var ist = 0; ist < this.symbols.length; ist ++) {
+  		renderShape({x: ((this.x + this.symbols[ist].x) * 25 - 12.5), y: ((this.y + this.symbols[ist].y) * 25 - 12.5), type: this.symbols[ist].type, size: this.symbols[ist].size, other: this.symbols[ist].other});
+  	}
+  }
+  
   this.x -= ox;
   this.y -= oy;
 };
@@ -2202,15 +2235,15 @@ var piece = function(x, y, type, variant, direction, player, level) {
         var item = this.inventory[0];
         if (item == "gold") {
           if (this.player == 1) {
-            p1.scrap += 18;
+            p1.scrap += 17;
           } else {
-            p2.scrap += 18;
+            p2.scrap += 17;
           }
         } else if (item == "alloy") {
           if (this.player == 1) {
-            p1.scrap += 26;
+            p1.scrap += 25;
           } else {
-            p2.scrap += 26;
+            p2.scrap += 25;
           }
         } else if (item == "wood") {
           if (this.player == 1) {
@@ -13483,6 +13516,9 @@ var shop = function() {
     } else if (s[selectedItem] == "polluter") {
       tempo.cost = 40;
     }
+	
+	selectedType = s[selectedItem];
+	
     ctx.fillStyle = "rgb(0, 0, 0)";
     ctx.font = (16 * sf) + "px Courier New";
     ctx.textAlign = "center";
@@ -13519,8 +13555,12 @@ var shop = function() {
       ctx.lineWidth = 2 * sf;
       if (md) {
         md = false;
-        showingInfo = true;
-        currentInfo = s[selectedItem];
+		if (directions.ctrl) {
+			directions.ctrl = false;
+		} else {
+        	directions.ctrl = true;
+		}
+        selectedType = s[selectedItem];
       }
     }
     ctx.strokeRect(165 * sf, 440 * sf, 90 * sf, 20 * sf);
@@ -14054,7 +14094,7 @@ var deleting = function() {
     }
   }
   ctx.strokeRect(450 * sf, 365 * sf, 30 * sf, 30 * sf)
-}
+};
 
 
 
@@ -14105,6 +14145,771 @@ var playerStats = function() {
   ctx.textAlign = "center";
   ctx.fillText("Turn: " + turn, 77.5 * sf, 480 * sf);
 };
+
+var renderShape = function(shape) {
+	var s = shape;
+	
+	var rx = s.x;
+	var ry = s.y;
+	
+	if (s.type == "diamond") {
+		ctx.strokeStyle = "rgb(0, 0, 150)";
+		ctx.lineWidth = s.size / 6 * sf;
+		
+		ctx.beginPath();
+		ctx.moveTo((rx - s.size * 0.33) * sf, ry * sf);
+		ctx.lineTo(rx * sf, (ry - s.size * 0.33) * sf);
+		ctx.lineTo((rx + s.size * 0.33) * sf, ry * sf);
+		ctx.lineTo(rx * sf, (ry + s.size * 0.33) * sf);
+		ctx.lineTo((rx - s.size * 0.33) * sf, ry * sf);
+		ctx.lineTo(rx * sf, (ry - s.size * 0.33) * sf);
+		ctx.stroke();
+	} else if (s.type == "circle") {
+		ctx.strokeStyle = "rgb(255, 20, 10)";
+		ctx.lineWidth = s.size / 6 * sf;
+		
+		ctx.beginPath();
+		ctx.arc(rx * sf, ry * sf, s.size * 0.33 * sf, 0, Math.PI * 2, false);
+		ctx.stroke();
+	} else if (s.type == "arrow") {
+		ctx.strokeStyle = "rgb(240, 180, 0)";
+		ctx.lineWidth = s.size / 6 * sf;
+		
+		var a = s.other.a;
+		
+		ctx.beginPath();
+		ctx.moveTo((rx + Math.cos(a + Math.PI * 0.5) * -7.5 + Math.cos(a + Math.PI) * 4) * sf, (ry + Math.sin(a + Math.PI * 0.5) * -7.5 + Math.sin(a + Math.PI) * 4) * sf);
+		ctx.lineTo((rx + Math.cos(a + Math.PI * 0.5) * 7.5 + Math.cos(a + Math.PI) * 4) * sf, (ry + Math.sin(a + Math.PI * 0.5) * 7.5 + Math.sin(a + Math.PI) * 4) * sf);
+		ctx.lineTo((rx + Math.cos(a + Math.PI) * -4) * sf, (ry + Math.sin(a + Math.PI) * -4) * sf);
+		ctx.lineTo((rx + Math.cos(a + Math.PI * 0.5) * -7.5 + Math.cos(a + Math.PI) * 4) * sf, (ry + Math.sin(a + Math.PI * 0.5) * -7.5 + Math.sin(a + Math.PI) * 4) * sf);
+		ctx.lineTo((rx + Math.cos(a + Math.PI * 0.5) * 7.5 + Math.cos(a + Math.PI) * 4) * sf, (ry + Math.sin(a + Math.PI * 0.5) * 7.5 + Math.sin(a + Math.PI) * 4) * sf);
+		ctx.stroke();
+	} else if (s.type == "triangle") {
+		ctx.strokeStyle = "rgb(50, 160, 30)";
+		ctx.lineWidth = s.size / 6 * sf;
+		
+		ctx.beginPath();
+		var a = Math.PI * -0.5;
+		for(var i = 0; i < 5; i++) {
+			if (i == 0) {
+				ctx.moveTo((rx + Math.cos(a) * s.size * 0.33) * sf, (ry + Math.sin(a) * s.size * 0.33) * sf);
+			} else {
+				ctx.lineTo((rx + Math.cos(a) * s.size * 0.33) * sf, (ry + Math.sin(a) * s.size * 0.33) * sf);
+			}
+			a += Math.PI * 2 / 3;
+		}
+		ctx.stroke();
+	}
+};
+
+var selectedType = "";
+var pieceStatsTime = 0;
+
+var pieceStats = [
+	{type: "pipe", 
+		stats: [{name: "health", value: 1}, {name: "inventory space", value: 1}, {name: "cost", value: 10}], hasEot: true, eotDescription: "Once per turn, this piece can move an item from the inventory of an input tile (or an item from its own inventory) into the output tile's inventory. If the pipe cannot pass the item, it will go into the pipe's inventory instead.",
+		board: {w: 5, h: 5, pieces: [{x: 3, y: 3, type: "pipe", variant: 1, direction: "right"}], symbols: [{x: 1.72, y: 2.72, type: "circle", size: 12, other: {"a":-1.5707963267948966}}, {x: 2.68, y: 2.68, type: "circle", size: 12, other: {"a":-1.5707963267948966}}, {x: 3.68, y: 2.68, type: "diamond", size: 12, other: {"a":-1.5707963267948966}}], description: [
+			" = input", 
+			" = output",
+			"Sequence:",
+			"Send 1 item from   to   ",
+			"(from self is priority)"],
+			descriptionSymbols: [
+			{x: 225, y: 150, type: "circle", size: 20},
+			{x: 225, y: 167, type: "diamond", size: 20},
+			{x: 382.5, y: 204, type: "circle", size: 20},
+			{x: 426, y: 204, type: "diamond", size: 20},]
+		}
+	},
+	{type: "generator", 
+		stats: [{name: "health", value: 2}, {name: "inventory space", value: 1}, {name: "cost", value: 30}], hasEot: true, eotDescription: "Once per turn, the generator will try to add an energy item to its inventory. Then, if auto-output is enabled, it will attempt to move the item in its inventory to an adjacent tile.",
+		board: {w: 5, h: 5, pieces: [{x: 3, y: 3, type: "generator", variant: 1, direction: "up"}], symbols: [{x: 3, y: 2, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 4, y: 3, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 3, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 3, y: 4, type: "circle", size: 16, other: {"a":-1.5707963267948966}}], description: [
+			" = output locations", 
+			"Sequence:",
+			"Give self 1 energy item.",
+			"If auto-output, give item",
+			"inside self to set output",
+			"tile."],
+			descriptionSymbols: [
+			{x: 225, y: 150, type: "circle", size: 20}]
+		}
+	},
+	{type: "chest", 
+		stats: [{name: "health", value: 3}, {name: "inventory space", value: 4}, {name: "cost", value: 25}], hasEot: false, eotDescription: "Once per turn, the generator will try to add an energy item to its inventory. Then, if auto-output is enabled, it will attempt to move the item in its inventory to an adjacent tile.",
+		board: {w: 3, h: 3, pieces: [{x: 2, y: 2, type: "chest", variant: 1, direction: "up"}], symbols: [], description: [], descriptionSymbols: []}
+	}, {type: "harvester", 
+		stats: [{name: "health", value: 3}, {name: "inventory space", value: 3}, {name: "cost", value: 40}], hasEot: true, eotDescription: "Once per turn, store all energy. Then, if this is facing a harvestable resource, consume 1 stored energy to harvest 1 resource. Finally, if auto-output is enabled, output 1 item from self to set output tile.",
+		board: {w: 5, h: 5, pieces: [{x: 3, y: 3, type: "harvester", variant: 1, direction: "up"}], symbols: [{x: 2.75, y: 1.78, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}, {x: 3.2, y: 2.22, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 4, y: 3, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 3, y: 4, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 3, type: "circle", size: 16, other: {"a":-1.5707963267948966}}], description: [
+			" = resource tile",
+			" = output locations", 
+			"Sequence:",
+			"Store all energy.",
+			"If resource tile, harvest",
+			"1 resource from tile",
+			"using 1 stored energy.",
+			"If auto-out, give 1 item",
+			"inside self to set output",
+			"tile."],
+			descriptionSymbols: [
+			{x: 225, y: 150, type: "diamond", size: 20},
+			{x: 225, y: 168, type: "circle", size: 20}]
+		}
+	}, {type: "chipper", 
+		stats: [{name: "health", value: 2}, {name: "inventory space", value: 2}, {name: "cost", value: 25}], hasEot: true, eotDescription: "Once per turn, store all energy.", hasAction: true, actionDescription: "If at least 1 stored energy, fire a 1 damage non-piercing beam hitting pieces up to 4 tiles away.",
+		board: {w: 3, h: 7, pieces: [{x: 2, y: 6, type: "chipper", variant: 1, direction: "up"}], symbols: [{x: 2, y: 5, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 4, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 3, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 2, type: "circle", size: 16, other: {"a":-1.5707963267948966}}], description: [
+			" = range",
+			"Sequence:",
+			"Store all energy.",
+			"Action: ",
+			"if at least 1 stored energy,",
+			"use it to hit closest piece in",
+			"range for 1 damage."],
+			descriptionSymbols: [
+			{x: 175, y: 150, type: "circle", size: 20}]
+		}
+	}, {type: "drill s", 
+		stats: [{name: "health", value: 3}, {name: "inventory space", value: 3}, {name: "cost", value: 50}], hasEot: true, eotDescription: "Once per turn, store all energy. Then, use 1 stored energy to mine a resource from the ground (either stone or gold).",
+		board: {w: 4, h: 3, pieces: [{x: 2, y: 2, type: "drill s head", variant: 1, direction: "left"}, {x: 3, y: 2, type: "drill s body", variant: 1, direction: "left"}], symbols: [], description: [
+			"Sequence:",
+			"Store all energy.",
+			"Spend 1 stored energy to",
+			"mine 1 item from ground."],
+			descriptionSymbols: []
+		}
+	}, {type: "smelter", 
+		stats: [{name: "health", value: 5}, {name: "inventory space", value: "2-6"}, {name: "cost", value: 60}], hasEot: true, eotDescription: "Once per turn, pull all items from input tiles to info tile. Smelt all gold items in info tile into alloys. Give all alloys to smokestack tile.",
+		board: {w: 4, h: 4, pieces: [{x: 2, y: 2, type: "smelter output", variant: 1, direction: "down"}, {x: 3, y: 2, type: "smelter input", variant: 1, direction: "left"}, {x: 3, y: 3, type: "smelter info", variant: 1, direction: "up"}, {x: 2, y: 3, type: "smelter input", variant: 1, direction: "right"}], symbols: [{x: 3, y: 3, type: "triangle", size: 16, other: {"a":-1.5707963267948966}}, {x: 3, y: 2, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 3, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 2, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}], description: [
+			" = input tile",
+			" = info tile",
+			" = smokestack tile",
+			"Sequence:",
+			"Move all items from    to",
+			"    .",
+			"Smelt all gold inside    ",
+			"into alloys.",
+			"Move all alloys from    to",
+			"   ."],
+			descriptionSymbols: [
+			{x: 200, y: 150, type: "circle", size: 20},
+			{x: 200, y: 168, type: "triangle", size: 20},
+			{x: 200, y: 186, type: "diamond", size: 20},
+			{x: 387, y: 223, type: "circle", size: 20},
+			{x: 227, y: 240, type: "triangle", size: 20},
+			{x: 406, y: 258, type: "triangle", size: 20},
+			{x: 200, y: 150, type: "circle", size: 20},
+			{x: 395, y: 293, type: "triangle", size: 20},
+			{x: 223, y: 311, type: "diamond", size: 20},]
+		}
+	}, {type: "jumper", 
+		stats: [{name: "health", value: 1}, {name: "inventory space", value: "1"}, {name: "cost", value: 15}], hasEot: true, eotDescription: "Give the piece 2 tiles in front of me the item inside my inventory. This can be done an unlimited number of times per turn.",
+		board: {w: 3, h: 5, pieces: [{x: 2, y: 4, type: "jumper", variant: 1, direction: "up"}], symbols: [{x: 2, y: 2, type: "circle", size: 16, other: {"a":-1.5707963267948966}}], description: [
+			" = output tile",
+			"Sequence (unlimited):",
+			"Give    item from inventory."],
+			descriptionSymbols: [
+			{x: 175, y: 150, type: "circle", size: 20},
+			{x: 235, y: 185, type: "circle", size: 20},]
+		}
+	}, {type: "woodcutter", 
+		stats: [{name: "health", value: 4}, {name: "inventory space", value: "4"}, {name: "cost", value: 48}], hasEot: true, eotDescription: "Body: Once per turn, store all energy. Saw: Use 1 stored energy to do 2 damage to the tile in front of this. If there is wood in my inventory, gain another. This can be done an unlimited number of times per turn.",
+		board: {w: 3, h: 5, pieces: [{x: 2, y: 4, type: "woodcutter body", variant: 1, direction: "up"}, {x: 2, y: 3, type: "woodcutter saw", variant: 1, direction: "up"}], symbols: [{x: 2, y: 2, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 4, type: "triangle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 3, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}], description: [
+			" = range",
+			" = saw",
+			" = body",
+			"Sequence (   ): ",
+			"Store all energy.",
+			"Sequence (   ) (unlimited): ",
+			"Use 1 stored energy. Hit",
+			"    for 2 damage. If wood",
+			"in inventory, gain 1 wood."],
+			descriptionSymbols: [
+			{x: 175, y: 150, type: "circle", size: 20},
+			{x: 175, y: 168, type: "diamond", size: 20},
+			{x: 175, y: 186, type: "triangle", size: 20},
+			{x: 282, y: 205, type: "triangle", size: 20},
+			{x: 281, y: 240, type: "diamond", size: 20},
+			{x: 202, y: 275, type: "circle", size: 20}]
+		}
+	}, {type: "mosquito", 
+		stats: [{name: "health", value: 1}, {name: "inventory space", value: "2"}, {name: "cost", value: 12}], hasEot: true, eotDescription: "Once per turn, use 1 energy to arm self. If auto-out is enabled, give an item in inventory to set output piece", hasAction: true, actionDescription: "If armed, shoot self in the direction this is facing, hitting the first target for 1 damage, or 2 damage if this was not placed the turn it was fired.",
+		board: {w: 3, h: 5, pieces: [{x: 2, y: 4, type: "mosquito", variant: 1, direction: "up"}], symbols: [{x: 2, y: 3, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 2, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 1, type: "circle", size: 16, other: {"a":-1.5707963267948966}}], description: [
+			" = range (infinite)",
+			"Sequence: ",
+			"Use 1 energy to arm self.",
+			"If auto-out, give item in",
+			"self to set piece.",
+			"Action: ",
+			"If armed, fire self, hitting",
+			"closest target. Does 2",
+			"damage if not fired same turn",
+			"this is placed. Otherwise, ",
+			"does 1 damage."],
+			descriptionSymbols: [
+			{x: 175, y: 150, type: "circle", size: 20}]
+		}
+	}, {type: "alpha ray", 
+		stats: [{name: "health", value: 2}, {name: "inventory space", value: "2"}, {name: "cost", value: 35}], hasEot: true, eotDescription: "Once per turn, store all energy.", hasAction: true, actionDescription: "Use 2 stored energy to fire a 2 damage beam hitting the closest tile in front of this. The beam will not hit the tile one space in front of this.",
+		board: {w: 3, h: 5, pieces: [{x: 2, y: 4, type: "alpha ray", variant: 1, direction: "up"}], symbols: [{x: 2, y: 2, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 1, type: "circle", size: 16, other: {"a":-1.5707963267948966}}], description: [
+			" = range (infinite)",
+			"Sequence: ",
+			"Store all energy.",
+			"Action: ",
+			"Use 2 stored energy to fire",
+			"a 2 damage beam hitting the",
+			"first piece in range."],
+			descriptionSymbols: [
+			{x: 175, y: 150, type: "circle", size: 20}]
+		}
+	}, {type: "piercer", 
+		stats: [{name: "health", value: 2}, {name: "inventory space", value: "2"}, {name: "cost", value: 40}], hasEot: true, eotDescription: "Once per turn, store all energy.", hasAction: true, actionDescription: "Use 2 stored energy to fire a 1 damage beam hitting all pieces up to 6 tiles in front of this.",
+		board: {w: 3, h: 8, pieces: [{x: 2, y: 8, type: "piercer", variant: 1, direction: "up"}], symbols: [{x: 2, y: 7, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 6, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 5, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 4, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 3, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 2, type: "circle", size: 16, other: {"a":-1.5707963267948966}}], description: [
+			" = range",
+			"Sequence: ",
+			"Store all energy.",
+			"Action: ",
+			"Use 2 stored energy to fire",
+			"a 1 damage beam hitting all",
+			"pieces in range."],
+			descriptionSymbols: [
+			{x: 175, y: 150, type: "circle", size: 20}]
+		}
+	}, {type: "passive healer", 
+		stats: [{name: "health", value: 2}, {name: "cost", value: 30}], hasEot: true, eotDescription: "Increase this piece's count by 1 (starts at 1).", hasAction: true, actionDescription: "If count is 2 or more, set count to 0. Heal all adjacent and diagonal pieces by 1.",
+		board: {w: 5, h: 5, pieces: [{x: 3, y: 3, type: "passive healer", variant: 1, direction: "up"}], symbols: [{x: 2, y: 2, type: "diamond", size: 16, other: {"a":0}}, {x: 3, y: 2, type: "diamond", size: 16, other: {"a":0}}, {x: 4, y: 2, type: "diamond", size: 16, other: {"a":0}}, {x: 4, y: 3, type: "diamond", size: 16, other: {"a":0}}, {x: 4, y: 4, type: "diamond", size: 16, other: {"a":0}}, {x: 3, y: 4, type: "diamond", size: 16, other: {"a":0}}, {x: 2, y: 4, type: "diamond", size: 16, other: {"a":0}}, {x: 2, y: 3, type: "diamond", size: 16, other: {"a":0}}], description: [
+			" = heal targets.",
+			"Count starts at 1.",
+			"Sequence: ",
+			"Increase count by 1.",
+			"Action: ",
+			"If count is 2 or more, ",
+			"count = 0. Heal all    ",
+			"by 1."],
+			descriptionSymbols: [
+			{x: 225, y: 150, type: "diamond", size: 20},
+			{x: 412, y: 258, type: "diamond", size: 20}]
+		}
+	}, {type: "alloy healer", 
+		stats: [{name: "health", value: 1}, {name: "inventory space", value: "2"}, {name: "cost", value: 18}], hasEot: true, eotDescription: "If auto-output is enabled, give item in inventory to set output tile. If the item given was an alloy, heal all adjacent tiles by 1.",
+		board: {w: 5, h: 5, pieces: [{x: 3, y: 3, type: "alloy healer", variant: 1, direction: "up"}], symbols: [{x: 3, y: 2, type: "diamond", size: 16, other: {"a":0}}, {x: 4, y: 3, type: "diamond", size: 16, other: {"a":0}}, {x: 3, y: 4, type: "diamond", size: 16, other: {"a":0}}, {x: 2, y: 3, type: "diamond", size: 16, other: {"a":0}}], description: [
+			" = heal targets.",
+			"Sequence: ",
+			"Auto-out item inside (if",
+			"enabled). If item",
+			"outputted was alloy, heal",
+			"all    by 1."],
+			descriptionSymbols: [
+			{x: 225, y: 150, type: "diamond", size: 20},
+			{x: 276, y: 239, type: "diamond", size: 20}]
+		}
+	}, {type: "polluter", 
+		stats: [{name: "health", value: 4}, {name: "inventory space", value: "4, 4"}, {name: "cost", value: 40}], hasEot: true, eotDescription: "Input: If at least 2 wood inside this, consume it to give smokestack 4 energy. Smokestack: Route items inside my inventory to adjacent & diagonal pieces. Can do this multiple times per turn, but 4 total movements max.",
+		board: {w: 5, h: 6, pieces: [{x: 3, y: 4, type: "polluter input", variant: 1, direction: "up"}, {x: 3, y: 3, type: "polluter stack", variant: 1, direction: "down"}], symbols: [{x: 2, y: 2, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}, {x: 3, y: 2, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}, {x: 4, y: 2, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}, {x: 4, y: 3, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}, {x: 4, y: 4, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 3, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 4, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}, {x: 3, y: 3, type: "triangle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2.8, y: 3.78, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 3.2, y: 4.22, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}], description: [
+			" = Input",
+			" = Smokestack",
+			" = Routing targets",
+			"Sequence (   ): ",
+			"If 2 or more wood in   ",
+			"inventory, consume 2 and ",
+			"fill    inventory with",
+			"energy.",
+			"Sequence (   ): ",
+			"If routing configured, do",
+			"routing (   ->   )(4 max ",
+			"/ turn)"],
+			descriptionSymbols: [
+			{x: 225, y: 150, type: "circle", size: 20},
+			{x: 225, y: 168, type: "triangle", size: 20},
+			{x: 225, y: 186, type: "diamond", size: 20},
+			{x: 331, y: 204, type: "circle", size: 20},
+			{x: 285, y: 258, type: "triangle", size: 20},
+			{x: 331, y: 295, type: "triangle", size: 20},
+			{x: 323, y: 330, type: "triangle", size: 20},
+			{x: 366, y: 330, type: "diamond", size: 20}]
+		}
+	}, {type: "firing array bp", 
+		stats: [{name: "health", value: 2}, {name: "inventory space", value: "4"}, {name: "cost", value: 30}], hasAction: true, actionDescription: "If exactly 4 stone inside inventory, look at the closest 5 tiles in the row / column perpendicular to this. Create turrets in each empty space with 2 stored energy each, consuming 1 rock per turret. If >4 turrets are created, just consume all rocks. Confused? Me too bud. Just look at the visual guide. ",
+		board: {w: 5, h: 4, pieces: [{x: 3, y: 3, type: "firing array bp", variant: 1, direction: "up"}], symbols: [{x: 2, y: 2, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}, {x: 4, y: 2, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}, {x: 3, y: 2, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 1, y: 2, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 5, y: 2, type: "circle", size: 16, other: {"a":-1.5707963267948966}}], description: [
+			" = Alpha rays",
+			" = Chippers",
+			"Action: ",
+			"If 4 stone in inventory,",
+			"Create alpha rays in ",
+			"empty    tiles and make",
+			"chippers in empty    ",
+			"tiles. Each gets 2 stored",
+			"energy. Uses 1 stone per",
+			"piece created (> 4 = use",
+			"all stone). Can be",
+			"activated multiple times",
+			"per turn."],
+			descriptionSymbols: [
+			{x: 225, y: 150, type: "circle", size: 20},
+			{x: 225, y: 168, type: "diamond", size: 20},
+			{x: 294, y: 240, type: "circle", size: 20},
+			{x: 396, y: 259, type: "diamond", size: 20}]
+		}
+	}, {type: "artillery", 
+		stats: [{name: "health", value: 6}, {name: "inventory space", value: "4"}, {name: "cost", value: 150}], basicInfo: ["Starts with 1 alloy."], hasAction: true, actionDescription: "For each target (configured in scan menu under targeting), consume 1 alloy to fire a 2 damage shell at the target that hits all adjacent tiles for 1 damage. Shells cannot damage bases by > 1.",
+		board: {w: 5, h: 4, pieces: [{x: 1, y: 3, type: "artillery", variant: 1, direction: "up"}], symbols: [{x: 4, y: 2, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 5, y: 2, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}, {x: 4, y: 1, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}, {x: 3, y: 2, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}, {x: 4, y: 3, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}], description: [
+			" = Target",
+			" = Secondary targets.",
+			"Starts with 1 alloy.",
+			"Action: ",
+			"For each    , consume",
+			"1 alloy to shoot a shell",
+			"at    . Deals 2 damage to",
+			"    and 1 damage to    .",
+			"tiles. "],
+			descriptionSymbols: [
+			{x: 225, y: 150, type: "circle", size: 20},
+			{x: 225, y: 168, type: "diamond", size: 20},
+			{x: 318, y: 223, type: "circle", size: 20},
+			{x: 266, y: 259, type: "circle", size: 20},
+			{x: 252, y: 277, type: "circle", size: 20},
+			{x: 412, y: 277, type: "diamond", size: 20}]
+		}
+	}, {type: "cannon", 
+		stats: [{name: "health", value: 3}, {name: "inventory space", value: "3"}, {name: "cost", value: 45}], hasAction: true, actionDescription: "If mode = stone (configure in scan menu), use 1 stone to fire a 2 damage cannonball diagonally hitting the first target in front of this. If mode = gold, do the same using a gold item to fire a 3 damage cannonball.",
+		board: {w: 5, h: 5, pieces: [{x: 4, y: 4, type: "cannon", variant: 1, direction: "up"}], symbols: [{x: 3, y: 3, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 2, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 1, y: 1, type: "circle", size: 16, other: {"a":-1.5707963267948966}}], description: [
+			" = Range (infinite)",
+			"Action: ",
+			"If on stone mode, use 1",
+			"stone. If on gold mode, ",
+			"use 1 gold. Hit the first",
+			"piece in range for 2",
+			"damage (stone), or 3 ",
+			"damage (gold)."],
+			descriptionSymbols: [
+			{x: 225, y: 150, type: "circle", size: 20}]
+		}
+	}, {type: "devastator", 
+		stats: [{name: "health", value: 4}, {name: "inventory space", value: "5"}, {name: "cost", value: 70}], hasEot: true, eotDescription: "Store all energy.", hasAction: true, actionDescription: "Spend 5 stored energy to fire a 3 damage piercing beam up to 8 tiles in front of this.",
+		board: {w: 3, h: 7, pieces: [{x: 2, y: 6, type: "devastator", variant: 1, direction: "up"}], symbols: [{x: 2, y: 5, type: "circle", size: 16, other: {"a":0}}, {x: 2, y: 4, type: "circle", size: 16, other: {"a":0}}, {x: 2, y: 3, type: "circle", size: 16, other: {"a":0}}, {x: 2, y: 2, type: "circle", size: 16, other: {"a":0}}, {x: 2, y: 1, type: "circle", size: 16, other: {"a":0}}], description: [
+			" = Range (8 total)",
+			"Sequence: ",
+			"store all energy.",
+			"Action: ",
+			"Spend 5 stored energy to fire",
+			" a 3 damage beam hitting all",
+			"    tiles."],
+			descriptionSymbols: [
+			{x: 175, y: 150, type: "circle", size: 20},
+			{x: 200, y: 257, type: "circle", size: 20}]
+		}
+	}, {type: "drill m", 
+		stats: [{name: "health", value: "1, 3"}, {name: "inventory space", value: "2, 3"}, {name: "cost", value: 90}], hasEot: true, eotDescription: "Store all energy inside battery components. If at least 2 stored energy, mine resources from the ground depending on the current mode (either 1 gold & 1 stone, 3 stone, or 1 alloy).",
+		board: {w: 4, h: 4, pieces: [{x: 2, y: 3, type: "drill m body", variant: 1, direction: "up"}, {x: 2, y: 2, type: "drill m battery", variant: 1, direction: "down"}, {x: 3, y: 3, type: "drill m battery", variant: 1, direction: "left"}], symbols: [{x: 2, y: 3, type: "diamond", size: 16, other: {"a":0}}, {x: 3, y: 3, type: "triangle", size: 16, other: {"a":0}}, {x: 2, y: 2, type: "triangle", size: 16, other: {"a":0}}], description: [
+			" = Body",
+			" = Batteries",
+			"Sequence: ",
+			"Store all energy inside    .",
+			"Spend 2 stored energy to ",
+			"mine resources from the",
+			"ground depending on mode:",
+			" - 1 gold & 1 stone,",
+			" - 3 stone",
+			"or 1 alloy."],
+			descriptionSymbols: [
+			{x: 200, y: 150, type: "diamond", size: 20},
+			{x: 200, y: 168, type: "triangle", size: 20},
+			{x: 419, y: 205, type: "triangle", size: 20}]
+		}
+	}, {type: "appraiser", 
+		stats: [{name: "health", value: "2"}, {name: "inventory space", value: "1"}, {name: "cost", value: 35}], hasEot: true, eotDescription: "If there is an item inside of this, gain scrap depending on its value (energy: 0, wood: 10, stone: 12, gold: 17, alloy: 25).",
+		board: {w: 3, h: 3, pieces: [{x: 2, y: 2, type: "appraiser", variant: 1, direction: "up"}], symbols: [], description: [
+			"Sequence: ",
+			"Gain scrap depending on the ",
+			"item inside this:",
+			"energy: 0,",
+			"wood: 10,",
+			"stone: 12,",
+			"gold: 17,",
+			"alloy: 25."],
+			descriptionSymbols: []
+		}
+	}];
+	
+
+var pieceStatsMode = "text";
+
+var pieceStatsBoard = 0;
+var lastPieceStatsBoard = 0;
+
+var textDictionary = [{name: "inventory", text: "Pieces with inventories can store items."},
+	{name: "alloy", text: "An expensive item. Created by the smelter and drill m. Sells for 50 scrap, and is worth 25 scrap in an appraiser."},
+	{name: "energy", text: "An item used to power machines and weapons, mainly created by generators. Is worth 0 scrap."},
+	{name: "stone", text: "Mined from rocks or from the ground by drills. Sells for 20 scrap, and is worth 12 scrap in an appraiser."},
+	{name: "wood", text: "Harvested from trees, or made by a woodcutter. Sells for 24 scrap, and is worth 10 scrap in an appraiser."},
+	{name: "gold", text: "Mined from gold rocks or from the ground by drills. Can be smelted into alloys in the smelter. Sells for 34 scrap, and is worth 17 scrap in an appraiser."},
+	{name: "auto-output",  text: "Pieces with this function can automatically move 1 item from their inventory into the inventory of an adjacent tile as part of their sequencing. Configured in the scan menu."},
+	{name: "damage",  text: "Hurts targets. Damaged or healed targets cannot be repackaged. (repackage units in the delete menu)."},
+	{name: "route",  text: "Moves items around in its vicinity. Configured in the scan menu."},
+	{name: "routing",  text: "Moves items around in its vicinity. Configured in the scan menu."},
+	{name: "targeting", text: "Decides where a piece will fire. Configured in the scan menu."}];
+
+var showPieceStats = function() {
+	pieceStatsTime ++;
+	var isTarget = false;
+	var ga = pieceStatsTime / 10;
+	if (ga > 1) {
+		ga = 1;
+	}
+	
+	if (target && (mode == "scan" || mode == "rotating" || mode == "deleting")) {
+		selectedType = target.type;
+		isTarget = true;
+	}
+	if (selectedType) {
+		var offset = 50;
+		var p = 0;
+		for(var i = 0; i < pieceStats.length; i++) {
+			if (pieceStats[i].type == selectedType) {
+				p = pieceStats[i];
+				break;
+			}
+		}
+		// , " + ga + "
+		
+		ctx.fillStyle = "rgba(120, 200, 230, " + ga + ")";
+		ctx.fillRect(50 * sf, 50 * sf, 400 * sf, 340 * sf);
+		
+		ctx.fillStyle = "rgb(255,  0, 0)";
+		ctx.fillRect(430 * sf, 55 * sf, 15 * sf, 15 * sf);
+		
+		ctx.strokeStyle = "rgb(0, 0, 0)";
+		ctx.lineWidth = 1.5 * sf;
+		ctx.beginPath();
+		ctx.moveTo(433 * sf, 58 * sf);
+		ctx.lineTo(442 * sf, 67 * sf);
+		ctx.moveTo(433 * sf, 67 * sf);
+		ctx.lineTo(442 * sf, 58 * sf);
+		ctx.stroke();
+		
+		ctx.lineWidth = 1 * sf;
+		if (mouseInside(430 * sf, 55 * sf, 15 * sf, 15 * sf)) {
+			ctx.lineWidth = 2 * sf;
+			if (md) {
+				md = false;
+				directions.ctrl = false;
+			}
+		}
+		
+		ctx.strokeRect(430 * sf, 55 * sf, 15 * sf, 15 * sf);
+		
+		
+		offset += 16;
+		
+		ctx.fillStyle = "rgba(0, 0, 0, " + ga + ")";
+		ctx.font = (18 * sf) + "px Courier New";
+		ctx.textAlign = "left";
+		ctx.fillText(selectedType, 60 * sf, offset * sf);
+		
+		offset += 24;
+		
+		if (p) {
+			var textSelected = false;
+			var currentTextSelected = "";
+			ctx.fillStyle = "rgba(90, 150, 158, " + ga + ")";
+			ctx.fillRect(60 * sf, 75 * sf, 380 * sf, (6 + Math.ceil(p.stats.length / 2) * 20) * sf);
+			
+			for(var i = 0; i < p.stats.length; i++) {
+				ctx.fillStyle = "rgba(0, 0, 0, " + ga + ")";
+				ctx.font = (15 * sf) + "px Courier New";
+				ctx.textAlign = "left";
+				if (i % 2 == 0) {
+					var x = 70;
+				} else {
+					var x = 260;
+				}
+				ctx.fillText(p.stats[i].name + ": " + p.stats[i].value, x * sf, offset * sf);
+				if (i % 2 == 1) {
+					offset += 20;
+				}
+			}
+			offset += 17;
+			
+			ctx.fillStyle = "rgb(200, 230, 255)";
+			ctx.fillRect(65 * sf, offset * sf, 60 * sf, 30 * sf);
+			
+			//letter T
+			
+			var points = [{x: -12, y: -12}, {x: 12, y: -12}, {x: 12, y: -8}, {x: 8, y: -9}, {x: 4, y: -9}, {x: 2, y: -7}, {x: 2, y: 9}, {x: 5, y: 12}, {x: -5, y: 12}, {x: -2, y: 9}, {x: -2, y: -7}, {x: -4, y: -9}, {x: -8, y: -9}, {x: -12, y: -8}];
+			
+			var xo = 80;
+			var yo = offset + 15;
+			
+			ctx.fillStyle = "rgb(0, 0, 80)";
+			ctx.beginPath();
+			for(var i = 0; i < points.length; i++) {
+				if (i == 0) {
+					ctx.moveTo((xo + points[i].x) * sf, (yo + points[i].y) * sf);
+				} else {
+					ctx.lineTo((xo + points[i].x) * sf, (yo + points[i].y) * sf);
+				}
+			}
+			ctx.fill();
+			
+			//shape
+			
+			xo = 110;
+			
+			ctx.strokeStyle = "rgb(0, 0, 80)";
+			ctx.lineWidth = 3 * sf;
+			ctx.beginPath();
+			ctx.moveTo((xo - 9) * sf, yo * sf);
+			ctx.lineTo(xo * sf, (yo - 9) * sf);
+			ctx.lineTo((xo + 9) * sf, yo * sf);
+			ctx.lineTo(xo * sf, (yo + 9) * sf);
+			ctx.lineTo((xo - 9) * sf, yo * sf);
+			ctx.lineTo(xo * sf, (yo - 9) * sf);
+			ctx.stroke();
+			
+			//outlines
+			
+			ctx.lineWidth = 1.4 * sf;
+			ctx.strokeRect(65 * sf, offset * sf, 60 * sf, 30 * sf);
+			
+			ctx.lineWidth = 2.8 * sf;
+			if (pieceStatsMode == "text") {
+				ctx.strokeRect(65 * sf, offset * sf, 30 * sf, 30 * sf);
+				if (mouseInside(95 * sf, offset * sf, 30 * sf, 30 * sf) && md) {
+					pieceStatsMode = "symbols";
+				}
+			} else {
+				ctx.strokeRect(95 * sf, offset * sf, 30 * sf, 30 * sf);
+				if (mouseInside(65 * sf, offset * sf, 30 * sf, 30 * sf) && md) {
+					pieceStatsMode = "text";
+				}
+			}
+			
+			
+			offset += 27;
+		
+			if (pieceStatsMode == "text") {
+				if (p.basicInfo) {
+					offset += 10;
+					ctx.fillStyle = "rgb(30, 30, 30)";
+					ctx.font = (16 * sf) + "px Courier New";
+					ctx.textAlign = "left";
+					for(var i = 0; i < p.basicInfo.length; i++) {
+						ctx.fillText(p.basicInfo[i], 65 * sf, (offset + 10) * sf);
+						offset += 18;
+					}
+				}
+				if (p.hasEot) {
+					ctx.fillStyle = "rgba(0, 90, 0, " + ga + ")";
+					ctx.font = (18 * sf) + "px Courier New";
+					ctx.textAlign = "left";
+					offset += 20;
+					
+					ctx.fillText("Sequence ability: ", 60 * sf, offset * sf);
+					
+					offset += 20;
+				
+					var words = (p.eotDescription + ' ').split(" ");
+					var index = 0;
+					var text = [[]];
+					
+					var maxTextWidth = 376;
+					
+					ctx.font = (15 * sf) + "px Courier New";
+					
+					while(index < words.length - 1) {
+						var sumOfText = "";
+						for(var i = 0; i < text[text.length - 1].length; i++) {
+							sumOfText += text[text.length - 1][i];
+							sumOfText += " ";
+						}
+						if (ctx.measureText(sumOfText + words[index] + ' ').width < maxTextWidth * sf) {
+						  text[text.length - 1].push(words[index]);
+						} else {
+						  text.push([words[index]]);
+						}
+						index ++;
+					}
+					
+					ctx.fillStyle = "rgb(115, 180, 68)";
+					ctx.fillRect(60 * sf, (offset - 14) * sf, (maxTextWidth + 4) * sf, (7 + text.length * 18) * sf);
+					
+					ctx.textAlign = "left";
+					ctx.fillStyle = "rgb(10, 35, 15)";
+					
+					for(var i = 0; i < text.length; i++) {
+						var xo = 0;
+						var currentLine = "";
+						for(var j = 0; j < text[i].length; j++) {
+							var found = false;
+							var t = text[i][j].toLowerCase();
+							var last = t.substring(t.length - 1)
+							while((last.toUpperCase() == last && last.toLowerCase() == last) && t.length > 0) {
+								t = t.substring(0, t.length - 1);
+								last = t.substring(t.length - 1)
+							}
+							for(var k = 0; k < textDictionary.length; k++) {
+								if (t == textDictionary[k].name) {
+									found = true;
+									break;
+								}
+							}
+							if (!found) {
+								if (last == "s") {
+									t = t.substring(0, t.length - 1);
+									for(var k = 0; k < textDictionary.length; k++) {
+										if (t == textDictionary[k].name) {
+											found = true;
+											break;
+										}
+									}
+								}
+							}
+							if (!found) {
+								currentLine += (text[i][j] + " ");
+							} else {
+								ctx.fillStyle = "rgb(10, 35, 15)";
+								ctx.fillText(currentLine, (70 + xo) * sf, offset * sf);
+								xo += ctx.measureText(currentLine).width / sf;
+								ctx.fillStyle = "rgb(0, 0, 200)";
+								ctx.fillText(text[i][j], (70 + xo) * sf, offset * sf);
+								var w = ctx.measureText(text[i][j]).width / sf;
+								if (mouseInside((67.5 + xo) * sf, (offset - 12) * sf, (w + 5) * sf, 19 * sf)) {
+									textSelected = true;
+									currentTextSelected = t;
+								}
+								xo += ctx.measureText(text[i][j] + " ").width / sf;
+								currentLine = "";
+							}
+							ctx.fillStyle = "rgb(10, 35, 15)";
+							ctx.fillText(currentLine, (70 + xo) * sf, offset * sf);
+						}
+						offset += 18;
+					}
+					
+					if (textSelected) {
+						var boxWidth = 220;
+						var textWidth = 210;
+						
+						var t = "";
+						for(var i = 0; i < textDictionary.length; i++) {
+							if (textDictionary[i].name == currentTextSelected) {
+								t = textDictionary[i].text;
+							}
+						}
+						
+						var words = (t + ' ').split(" ");
+						var index = 0;
+						var text = [[]];
+						
+						ctx.font = (15 * sf) + "px Courier New";
+						
+						while(index < words.length - 1) {
+							if (ctx.measureText(text[text.length - 1] + words[index] + ' ').width < textWidth * sf) {
+							  text[text.length - 1] += words[index] + " ";
+							} else {
+							  text.push(words[index] + " ");
+							}
+							index ++;
+						}
+						
+						var boxHeight = text.length * 18 + 10;
+						
+						var boxX = -boxWidth / 2;
+						var boxY = -boxHeight - 20;
+						
+						if (boxX + mx / sf < 5) {
+							boxX += 5 - (boxX + mx / sf);
+						} 
+						
+						if (boxX + boxWidth + mx / sf > 495) {
+							boxX += 495 - (boxX + boxWidth + mx / sf);
+						} 
+						
+						ctx.fillStyle = "rgb(200, 130, 130)";
+						ctx.fillRect(boxX * sf + mx, boxY * sf + my, boxWidth * sf, boxHeight * sf);
+						
+						ctx.fillStyle = "rgb(20, 20, 20)";
+						ctx.textAlign = "left";
+						for(var i = 0; i < text.length; i++) {
+							ctx.fillText(text[i], (boxX + 10) * sf + mx, (boxY + 16 + i * 18) * sf + my);
+						}
+					}
+				}
+				if (p.hasAction) {
+					ctx.fillStyle = "rgba(80, 40, 0, " + ga + ")";
+					ctx.font = (18 * sf) + "px Courier New";
+					ctx.textAlign = "left";
+					offset += 20;
+					
+					ctx.fillText("Action: ", 60 * sf, offset * sf);
+					
+					offset += 20;
+				
+					var words = (p.actionDescription + ' ').split(" ");
+					var index = 0;
+					var text = [""];
+					
+					var maxTextWidth = 376;
+					
+					ctx.font = (15 * sf) + "px Courier New";
+					
+					while(index < words.length - 1) {
+						if (ctx.measureText(text[text.length - 1] + words[index] + ' ').width < maxTextWidth * sf) {
+						  text[text.length - 1] += words[index] + " ";
+						} else {
+						  text.push(words[index] + " ");
+						}
+						index ++;
+					}
+					
+					ctx.fillStyle = "rgb(190, 115, 65)";
+					ctx.fillRect(60 * sf, (offset - 14) * sf, (maxTextWidth + 4) * sf, (7 + text.length * 18) * sf);
+					
+					ctx.textAlign = "left";
+					ctx.fillStyle = "rgb(30, 10, 17)";
+					
+					for(var i = 0; i < text.length; i++) {
+						ctx.fillText(text[i], 70 * sf, offset * sf);
+						offset += 18;
+					}
+				}
+			} else {
+				if (!pieceStatsBoard || selectedType != lastpieceStatsBoard) {
+					var bx = 67.5 / 25;
+					var by = (offset + 25) / 25;
+					
+					var ox = bx - Math.round(bx);
+					var oy = by - Math.round(by);;
+					
+					pieceStatsBoard = new platform(Math.round(bx), Math.round(by), p.board.w, p.board.h, "pieceStats", {xOffset: ox, yOffset: oy, symbols: p.board.symbols});
+					
+					console.log(pieceStatsBoard);
+					for(var i = 0; i < p.board.pieces.length; i++) {
+						var cp = p.board.pieces[i];
+						var np = new piece(bx + cp.x, by + cp.y, cp.type, cp.variant, cp.direction, 1, "pieceStats");
+						pieceStatsBoard.grid[cp.x - 1][cp.y - 1] = np;
+					}
+				}
+				
+				pieceStatsBoard.render();
+				
+				for(var i = 0; i < p.board.descriptionSymbols.length; i++) {
+					renderShape(p.board.descriptionSymbols[i]);
+				}
+				
+				var sx = p.board.w * 25 + 110;
+				
+				ctx.font = (14 * sf) + "px Courier New";
+				ctx.fillStyle = "rgb(20, 20, 20)";
+				ctx.textAlign = "left";
+				for(var i = 0; i < p.board.description.length; i++) {
+					ctx.fillText(p.board.description[i], sx * sf, offset * sf);
+					offset += 18;
+				}
+				
+				lastpieceStatsBoard = selectedType;
+			}
+		}
+	}
+}
 
 var whereAt = "mainMenu";
 var menuCycle = 0;
@@ -16775,6 +17580,14 @@ if (whereAt == "mainMenu") {
   for(var i = 0; i < particles.length; i++) {
     particles[i].die();
   }
+  
+  if (directions.ctrl) {
+	showPieceStats();
+  } else {
+  	pieceStatsTime = 0;
+  }
+  
+  //overs
 
   if (inTutorial) {
     tutoUi();
