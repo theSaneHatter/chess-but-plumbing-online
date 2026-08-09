@@ -14459,7 +14459,8 @@ var pieceStats = [
 			"1 alloy to shoot a shell",
 			"at    . Deals 2 damage to",
 			"    and 1 damage to    .",
-			"tiles. "],
+			"tiles. (can only damage",
+			"bases by dmg 1 per shell)"],
 			descriptionSymbols: [
 			{x: 225, y: 150, type: "circle", size: 20},
 			{x: 225, y: 168, type: "diamond", size: 20},
