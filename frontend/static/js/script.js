@@ -33,8 +33,10 @@ var underToggle = false;
 
 var chatToggle = false;
 
+var splitTurn = 7;
 
-var listOfPieces = ["refractor", "sand gatherer", "jailbreak", "force converter", "perfect", "pipe", "chest", "generator", "harvester", "chipper", "drill s", "smelter", "jumper", "appraiser", "mosquito", "alpha ray", "piercer", "drill m", "artillery", "cannon", "devastator", "firing array bp", "passive healer", "alloy healer", "woodcutter", "polluter"];
+
+var listOfPieces = ["pillar", "director", "refractor", "sand gatherer", "jailbreak", "force converter", "perfect", "pipe", "chest", "generator", "harvester", "chipper", "drill s", "smelter", "jumper", "appraiser", "mosquito", "alpha ray", "piercer", "drill m", "artillery", "cannon", "devastator", "firing array bp", "passive healer", "alloy healer", "woodcutter", "polluter"];
 
 var p1 = {
   items: [{item: "pipe", amount: 3}, {item: "generator", amount: 1}],
@@ -426,6 +428,62 @@ var platform = function(x, y, w, h, level, other) {
       this.tiles = other.tiles;
     }
 	
+	if (other.costMaps) {
+		this.costMaps = other.costMaps;
+	}
+	
+	if (other.banMaps) {
+		this.banMaps = other.banMaps;
+		this.banMapAnimTime = 0;
+	}
+	
+	this.returnCostAtPoint = function(x, y, piece) {
+		if (this.costMaps && this.banMaps) {
+			var type = 0;
+			var btype = 0;
+			for(var ist = 0; ist < pieceTileMaps.length; ist ++) {
+				if (pieceTileMaps[ist].piece == piece) {
+					type = pieceTileMaps[ist].costMap;
+					btype = pieceTileMaps[ist].banMap;
+				}
+			}
+			
+			for(var ist = 0; ist < this.banMaps.length; ist ++) {
+				if (this.banMaps[ist].name == btype) {
+					if (activePlayer == 1) {
+						for(var jst = 0; jst < this.banMaps[ist].tiles.length; jst ++) {
+							if (this.banMaps[ist].tiles[jst].x == x && this.banMaps[ist].tiles[jst].y == y) {
+								return ("banned");
+							}
+						}
+					} else {
+						for(var jst = 0; jst < this.banMaps[ist].tiles.length; jst ++) {
+							if (this.banMaps[ist].tiles[jst].x == x && (this.h - this.banMaps[ist].tiles[jst].y + 1) == y) {
+								return ("banned");
+							}
+						}
+					}
+				}
+			}
+			
+			for(var ist = 0; ist < this.costMaps.length; ist ++) {
+				if (this.costMaps[ist].name == type) {
+					var a = [...this.costMaps[ist].tiles];
+					var f = 0;
+					if (activePlayer == 2) {
+						f = a.reverse();
+					} else {
+						f = a;
+					}
+					
+					return(f[y - 1]);
+				}
+			}
+		} else {
+			return false;
+		}
+	}
+	
 	this.hasOffset = false;
 	this.xOffset = 0;
 	this.yOffset = 0;
@@ -474,8 +532,34 @@ var platform = function(x, y, w, h, level, other) {
   }
 };
 
-
-
+var pieceTileMaps = [{piece: "pipe", costMap: "logistics", banMap: "standard"},
+	{piece: "generator", costMap: "production", banMap: "standard"},
+	{piece: "harvester", costMap: "production", banMap: "standard"},
+	{piece: "chest", costMap: "logistics", banMap: "restrictive"},
+	{piece: "chipper", costMap: "logistics", banMap: "standard"},
+	{piece: "drill s", costMap: "production", banMap: "standard"},
+	{piece: "smelter", costMap: "logistics", banMap: "restrictive"},
+	{piece: "woodcutter", costMap: "production", banMap: "restrictive"},
+	{piece: "appraiser", costMap: "logistics", banMap: "restrictive"},
+	{piece: "jumper", costMap: "logistics", banMap: "restrictive"},
+	{piece: "passive healer", costMap: "logistics", banMap: "restrictive"},
+	{piece: "alloy healer", costMap: "logistics", banMap: "restrictive"},
+	{piece: "polluter", costMap: "logistics", banMap: "heavily restrictive"},
+	{piece: "director", costMap: "logistics", banMap: "restrictive"},
+	{piece: "pillar", costMap: "expensive", banMap: "restrictive"},
+	{piece: "piercer", costMap: "production", banMap: "standard"},
+	{piece: "alpha ray", costMap: "production", banMap: "standard"},
+	{piece: "firing array bp", costMap: "logistics", banMap: "standard"},
+	{piece: "mosquito", costMap: "logistics", banMap: "restrictive"},
+	{piece: "sand gatherer", costMap: "logistics", banMap: "standard"},
+	{piece: "devastator", costMap: "expensive", banMap: "restrictive"},
+	{piece: "cannon", costMap: "logistics", banMap: "standard"},
+	{piece: "drill m", costMap: "logistics", banMap: "standard"},
+	{piece: "artillery", costMap: "logistics", banMap: "standard"},
+	{piece: "jailbreak", costMap: "expensive", banMap: "restrictive"},
+	{piece: "perfect", costMap: "logistics", banMap: "heavily restrictive"},
+	{piece: "force converter", costMap: "production", banMap: "heavily restrictive"},
+	{piece: "refractor", costMap: "production", banMap: "standard"},];
 
 //for repackage gear rotation animation
 var globalRRot = 0;
@@ -603,53 +687,153 @@ platform.prototype.render = function() {
   }
 
 
-
+var separatePieces = [];
 
   for(var ist = 0; ist < this.w; ist ++) {
     for(var jst = 0; jst < this.h; jst ++) {
       if (this.grid[ist][jst]) {
         var p = this.grid[ist][jst];
-        p.draw(((this.x + ist) * 25), ((this.y + jst) * 25));
-        var x = (this.x + ist) * 25;
-        var y = (this.y + jst) * 25;
-        if (p) {
-          if (p.isRepackaging) {
-            ctx.fillStyle = "rgba(170, 170, 170, 0.8)";
-            ctx.beginPath();
-            var a = globalRRot;
-            for(var gomb = 0; gomb < 26; gomb ++) {
-              var mult = 6 - (Math.round((gomb - 1) / 2) % 2) * 2;
-              if (gomb == 1) {
-                ctx.moveTo((x + 25 + Math.cos(a) * mult) * sf, (y + Math.sin(a) * mult) * sf);
-              } else {
-                ctx.lineTo((x + 25 + Math.cos(a) * mult) * sf, (y + Math.sin(a) * mult) * sf);
-              }
-              if (gomb % 2 == 0) {
-                a += Math.PI * (-1 / 6);
-              }
-            }
-            ctx.arc((x + 25) * sf, y * sf, 2 * sf, 0, Math.PI * 2, false);
-            ctx.fill();
-          }
-		  if (p.isActivating) {
-			p.activationTime ++;
-			  p.actionDraw(p.activationTime, ((this.x + ist) * 25), ((this.y + jst) * 25));
-		  }
-        }
+		if (p.drawOnTop) {
+			separatePieces.push({piece: p, ist: ist, jst: jst});
+		} else {
+			var tox = 0;
+			var toy = 0;
+			if (p.hasDrawOffset) {
+				tox = p.drawOffset.x;
+				toy = p.drawOffset.y;
+			}
+	        p.draw(((this.x + ist) * 25) + tox, ((this.y + jst) * 25) + toy);
+	        var x = (this.x + ist) * 25 + tox;
+	        var y = (this.y + jst) * 25 + toy;
+	        if (p) {
+	          if (p.isRepackaging) {
+	            ctx.fillStyle = "rgba(170, 170, 170, 0.8)";
+	            ctx.beginPath();
+	            var a = globalRRot;
+	            for(var gomb = 0; gomb < 26; gomb ++) {
+	              var mult = 6 - (Math.round((gomb - 1) / 2) % 2) * 2;
+	              if (gomb == 1) {
+	                ctx.moveTo((x + 25 + Math.cos(a) * mult) * sf, (y + Math.sin(a) * mult) * sf);
+	              } else {
+	                ctx.lineTo((x + 25 + Math.cos(a) * mult) * sf, (y + Math.sin(a) * mult) * sf);
+	              }
+	              if (gomb % 2 == 0) {
+	                a += Math.PI * (-1 / 6);
+	              }
+	            }
+	            ctx.arc((x + 25) * sf, y * sf, 2 * sf, 0, Math.PI * 2, false);
+	            ctx.fill();
+	          }
+			  if (p.isActivating) {
+				p.activationTime ++;
+				  p.actionDraw(p.activationTime, ((this.x + ist) * 25), ((this.y + jst) * 25));
+			  }
+	        }
+		}
       }
     }
   }
+  
+  for(var aaa = 0; aaa < separatePieces.length; aaa++) {
+	var p = separatePieces[aaa].piece;
+	  var ist = separatePieces[aaa].ist;
+	  var jst = separatePieces[aaa].jst;
+  	var tox = 0;
+	var toy = 0;
+	if (p.hasDrawOffset) {
+		tox = p.drawOffset.x;
+		toy = p.drawOffset.y;
+	}
+    p.draw(((this.x + ist) * 25) + tox, ((this.y + jst) * 25) + toy);
+    var x = (this.x + ist) * 25 + tox;
+    var y = (this.y + jst) * 25 + toy;
+    if (p) {
+      if (p.isRepackaging) {
+        ctx.fillStyle = "rgba(170, 170, 170, 0.8)";
+        ctx.beginPath();
+        var a = globalRRot;
+        for(var gomb = 0; gomb < 26; gomb ++) {
+          var mult = 6 - (Math.round((gomb - 1) / 2) % 2) * 2;
+          if (gomb == 1) {
+            ctx.moveTo((x + 25 + Math.cos(a) * mult) * sf, (y + Math.sin(a) * mult) * sf);
+          } else {
+            ctx.lineTo((x + 25 + Math.cos(a) * mult) * sf, (y + Math.sin(a) * mult) * sf);
+          }
+          if (gomb % 2 == 0) {
+            a += Math.PI * (-1 / 6);
+          }
+        }
+        ctx.arc((x + 25) * sf, y * sf, 2 * sf, 0, Math.PI * 2, false);
+        ctx.fill();
+      }
+	  if (p.isActivating) {
+		p.activationTime ++;
+		  p.actionDraw(p.activationTime, ((this.x + ist) * 25), ((this.y + jst) * 25));
+	  }
+    }
+  }
+  
   if (this.hasSymbols) {
   	for(var ist = 0; ist < this.symbols.length; ist ++) {
   		renderShape({x: ((this.x + this.symbols[ist].x) * 25 - 12.5), y: ((this.y + this.symbols[ist].y) * 25 - 12.5), type: this.symbols[ist].type, size: this.symbols[ist].size, other: this.symbols[ist].other});
   	}
   }
   
+  if (this.banMaps && mode == "placing" && itemSelected != "none") {
+	  if (activePlayer == 1) {
+	    currentItems = p1.items;
+	  } else {
+	    currentItems = p2.items;
+	  }
+	  if (currentItems[itemSelected - 1]) {
+	  	var piece = currentItems[itemSelected - 1].item;
+	  }
+	  
+	  var a = 0;
+	  for(var ist = 0; ist < pieceTileMaps.length; ist ++) {
+	  	if (pieceTileMaps[ist].piece == piece) {
+			a = pieceTileMaps[ist];
+		}
+	  }
+      var banMap = 0;  
+	  for(var ist = 0; ist < this.banMaps.length; ist ++) {
+	  	if (this.banMaps[ist].name == a.banMap) {
+			banMap = this.banMaps[ist].tiles;
+		}
+	  }
+		  
+	  this.banMapAnimTime += 0.075;
+	  var animMod = Math.sin(this.banMapAnimTime) * 0.2;
+  	  ctx.fillStyle = "rgba(255, 50, 50, " + (0.4 + animMod * 0.5) + ")";
+	  ctx.strokeStyle = "rgba(255, 50, 50, " + (0.8 + animMod) + ")";
+	  
+	  var temp = [];
+	  
+	  if (activePlayer == 2) {
+		for(var ist = 0; ist < banMap.length; ist ++) {
+			temp.push({x: banMap[ist].x, y: (this.h - banMap[ist].y + 1)});
+		}
+	  } else {
+	  	temp = banMap;
+	  }
+	  
+	  for(var ist = 0; ist < temp.length; ist ++) {
+	  	ctx.fillRect((this.x + temp[ist].x - 1) * 25 * sf, (this.y + temp[ist].y - 1) * 25 * sf, 25 * sf, 25 * sf);
+		ctx.strokeRect((this.x + temp[ist].x - 1) * 25 * sf, (this.y + temp[ist].y - 1) * 25 * sf, 25 * sf, 25 * sf);
+	  }
+	
+  }
+  
   this.x -= ox;
   this.y -= oy;
 };
 
-
+/*need to do:
+ - make it work with composites
+ - make every piece have a thingy
+ - make more thingies for different pieces
+ - make thingies for when the board expands
+*/
 
 
 var accessPoint = function(x, y, level) {
@@ -874,12 +1058,21 @@ var piece = function(x, y, type, variant, direction, player, level) {
 
   this.hasBeenDamaged = false;
 	
+  this.renderOnTop = false;
+  this.drawOffset = {x: 0, y: 0};
+  this.hasDrawOffset = false;
+	
   this.isActivating = false;
   this.activationTime = 0;
   
   this.demolish = function() {
     this.die();
   };
+  
+  this.erase = function() {
+  	var t = getCoordsOnPlatform(this.x, this.y);
+	t.platform.grid[t.x - 1][t.y - 1] = 0;
+  }
   
   // {type: "", effect: +- amount, threshold: amount/0/false}
   this.damageModifiers = [];
@@ -1774,6 +1967,7 @@ var piece = function(x, y, type, variant, direction, player, level) {
     this.hasCompositeHealth = true;
     this.isBase = true;
 	this.hasSell = true;
+	this.isMovable = false;
 	  
 	this.damageModifiers.push({type: "shell", set: true, amount: 2});
 	  
@@ -1884,6 +2078,7 @@ var piece = function(x, y, type, variant, direction, player, level) {
     this.hasCompositeInventory = true;
     this.hasCompositeHealth = true;
     this.isBase = true;
+	  this.isMovable = false;
 	
 	this.damageModifiers.push({type: "shell", set: true, amount: 2});
 	
@@ -1983,6 +2178,7 @@ var piece = function(x, y, type, variant, direction, player, level) {
     this.hasCompositeHealth = true;
     this.isBase = true;
 	this.hasSell = true;
+	  this.isMovable = false;
 	  
 	this.damageModifiers.push({type: "shell", set: true, amount: 2});
 
@@ -2096,6 +2292,7 @@ var piece = function(x, y, type, variant, direction, player, level) {
     this.hasCompositeHealth = true;
     this.hasSell = true;
     this.isBase = true;
+	  this.isMovable = false;
 	  
 	  this.damageModifiers.push({type: "shell", set: true, amount: 2});
 
@@ -6262,6 +6459,7 @@ var piece = function(x, y, type, variant, direction, player, level) {
     this.hasCompositeInventory = true;
     this.inventory = [];
     this.inventorySize = 2;
+	  this.isMovable = false;
 	  
 	  this.damageModifiers.push({type: "shell", set: true, amount: 2});
 	
@@ -6456,6 +6654,7 @@ var piece = function(x, y, type, variant, direction, player, level) {
     this.hasCompositeInventory = true;
     this.inventory = [];
     this.inventorySize = 2;
+	  this.isMovable = false;
 	  
 	  this.damageModifiers.push({type: "shell", set: true, amount: 2});
 
@@ -8176,6 +8375,250 @@ var piece = function(x, y, type, variant, direction, player, level) {
 		this.eotDraw = function(t, x, y) {
 			
 		}
+	} else if (this.type == "director") {
+		this.health = 2;
+		this.inventory = [];
+		this.inventorySize = 2;
+		this.hasRouting = true;
+		this.currentRouting = [];
+	    this.origins = [];
+	    this.targets = [];
+	    this.routeLimit = 2;
+		
+		this.updateRouting = function() {
+			this.origins = [];
+			this.targets = [];
+			this.currentRouting = [];
+			var tiles = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [0, 0]]
+			if (this.direction == "up" || this.direction == "down") {
+				tiles.push([0, -2]);
+				tiles.push([0, 2]);
+			} else {
+				tiles.push([-2, 0]);
+				tiles.push([2, 0]);
+			}
+			
+			for(var gilb = 0; gilb < tiles.length; gilb ++) {
+				this.origins.push({x: this.x + tiles[gilb][0], y: this.y + tiles[gilb][1]});
+				this.targets.push({x: this.x + tiles[gilb][0], y: this.y + tiles[gilb][1]});
+			}
+		};
+		
+		this.updateRouting();
+		
+		this.draw = function(x, y) {
+			x += 12.5;
+			y += 12.5;
+			
+			var a = 0;
+			if (this.direction == "up") {
+				a = Math.PI * -0.5;
+			} else if (this.direction == "down") {
+				a = Math.PI * 0.5;
+			} else if (this.direction == "left") {
+				a = Math.PI;
+			}
+			
+			ctx.strokeStyle = "rgb(0, 0, 0)";
+			ctx.lineWidth = 9 * sf;
+			ctx.beginPath();
+			ctx.moveTo((x + Math.cos(a + Math.PI) * 12) * sf, (y + Math.sin(a + Math.PI) * 12) * sf);
+			ctx.lineTo((x + Math.cos(a) * 12) * sf, (y + Math.sin(a) * 12) * sf);
+			ctx.stroke();
+			
+			ctx.lineWidth = 8 * sf;
+			ctx.beginPath();
+			ctx.moveTo((x - 9) * sf, (y - 9) * sf);
+			ctx.lineTo((x + 9) * sf, (y + 9) * sf);
+			ctx.moveTo((x + 9) * sf, (y - 9) * sf);
+			ctx.lineTo((x - 9) * sf, (y + 9) * sf);
+			ctx.stroke();
+			
+			ctx.strokeStyle = "rgb(180, 180, 180)";
+			ctx.lineWidth = 7 * sf;
+			ctx.beginPath();
+			ctx.moveTo((x + Math.cos(a + Math.PI) * 11) * sf, (y + Math.sin(a + Math.PI) * 11) * sf);
+			ctx.lineTo((x + Math.cos(a) * 11) * sf, (y + Math.sin(a) * 11) * sf);
+			ctx.stroke();
+			
+			ctx.strokeStyle = "rgb(80, 80, 80)";
+			ctx.lineWidth = 6 * sf;
+			ctx.beginPath();
+			ctx.moveTo((x - 9) * sf, (y - 9) * sf);
+			ctx.lineTo((x + 9) * sf, (y + 9) * sf);
+			ctx.moveTo((x + 9) * sf, (y - 9) * sf);
+			ctx.lineTo((x - 9) * sf, (y + 9) * sf);
+			ctx.stroke();
+		};
+		
+		this.hasSot = true;
+		this.sot = function() {
+			this.routeLimit = 2;
+		};
+		
+	    this.hasEot = true;
+	    this.hasDoneEot = false;
+	    this.eot = function() {
+	      for (var gong = 0; gong < this.currentRouting.length; gong ++) {
+			this.routeLimit --;
+	        var c = this.currentRouting[gong];
+			//inp is the piece that is getting the item
+	        var inp = accessPoint(c.input.x, c.input.y);
+			//out is the piece that is giving the item
+	        var out = accessPoint(c.out.x, c.out.y);
+			var item = 0;
+			if (out) {
+				if (out.hasCompositeInventory) {
+					item = out.compositeSiphon();
+				} else if (out.inventory) {
+					if (out.inventory.length) {
+						item = out.inventory.pop();
+					}
+				}
+			}
+			if (item && inp) {
+			  if (inp.inventory) {
+	          	if (inp.inventory.length < inp.inventorySize) {
+	          	  inp.pushItem(item);
+	          	}
+			  }
+	        }
+	      }
+	      if (this.routeLimit == 0) {
+		  	this.hasDoneEot = true;
+		  }
+		  this.currentRouting = [];
+	    };
+		
+	    this.eotDraw = function(x, y) {
+	
+	    };
+	} else if (this.type == "pillar") {
+		this.health = 4;
+		
+		this.isMoving = false;
+		this.moveAnim = 0;
+		
+		this.isMovable = false;
+		
+		this.movableTiles = [{x: -1, y: 0}, {x: -1, y: -1}, {x: 0, y: -1}, {x: 1, y: -1}, {x: 1, y: 0}, {x: 1, y: 1}, {x: 0, y: 1}, {x: -1, y: 1}, {x: -2, y: 0}, {x: -2, y: -1}, {x: -1, y: -2}, {x: 0, y: -2}, {x: 1, y: -2}, {x: 2, y: -1}, {x: 2, y: 0}, {x: 2, y: 1}, {x: 1, y: 2}, {x: 0, y: 2}, {x: -1, y: 2}, {x: -2, y: 1}]
+		
+		this.specialMovesLeft = 1;
+		
+		this.hasSot = true;
+		this.sot = function() {
+			this.specialMovesLeft = 1;
+		}
+		
+		this.anim = 0;
+		this.draw = function(x, y) {
+			x += 12.5;
+			y += 12.5;
+			
+			this.anim ++;
+			
+			if (this.anim > 150) {
+				this.anim -= 150;
+			}
+			
+			var a = Math.PI * -0.5;
+			
+			var colors = ["rgb(60, 0, 0)"];
+			var shapes = [[{x: -10, y: -12.5}, {x: 10, y: -12.5}, {x: 6.5, y: -7.5}, {x: 6.5, y: 7.5}, {x: 10, y: 12.5}, {x: -10, y: 12.5}, {x: -6.5, y: 7.5}, {x: -6.5, y: -7.5}]];
+			
+			for(var l = 0; l < shapes.length; l++) {
+				ctx.fillStyle = colors[l];
+				ctx.beginPath();
+				for(var g = 0; g < shapes[l].length; g++) {
+					if (g == 0) {
+						ctx.moveTo((x + Math.cos(a + Math.PI * 0.5) * shapes[l][g].x + Math.cos(a + Math.PI) * shapes[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * shapes[l][g].x + Math.sin(a + Math.PI) * shapes[l][g].y) * sf);
+					} else {
+						ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * shapes[l][g].x + Math.cos(a + Math.PI) * shapes[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * shapes[l][g].x + Math.sin(a + Math.PI) * shapes[l][g].y) * sf);
+					}
+				}
+				ctx.fill();
+			}
+			
+			var w = 0.6;
+			
+			var t = 20 / 6;
+			
+			var v = 13 / 6;
+			
+			var b = this.anim / 150 * Math.PI * 2
+			
+			for(var gilb = 0; gilb < 5; gilb ++) {
+				ctx.fillStyle = "rgb(" + (200 + 40 * (1 - Math.sin(b)) - Math.abs(2 - gilb) * (40 + 40 * (1 - Math.sin(b)))) + ", " + (60 + Math.abs(2 - gilb) * -20) + ", 10)";
+				ctx.beginPath();
+				ctx.moveTo((x - 10 + t * (gilb + 1) + w) * sf, (y - 12.5) * sf);
+				ctx.lineTo((x - (6 + Math.sin(b)) + v * (gilb + 1) + w) * sf, (y - 7.5) * sf);
+				b += Math.PI * 0.16;
+				ctx.lineTo((x - (6 + Math.sin(b)) + v * (gilb + 1) + w) * sf, (y + 7.5) * sf);
+				ctx.lineTo((x - 10 + t * (gilb + 1) + w) * sf, (y + 12.5) * sf);
+				ctx.lineTo((x - 10 + t * (gilb + 1) - w) * sf, (y + 12.5) * sf);
+				ctx.lineTo((x - (6 + Math.sin(b)) + v * (gilb + 1) - w) * sf, (y + 7.5) * sf);
+				b += Math.PI * 0.16;
+				ctx.lineTo((x - (6 + Math.sin(b)) + v * (gilb + 1) - w) * sf, (y - 7.5) * sf);
+				ctx.lineTo((x - 10 + t * (gilb + 1) - w) * sf, (y - 12.5) * sf);
+				ctx.fill();
+				
+				b += Math.PI * 0.16;
+			}
+			
+			x -= 12.5;
+			y -= 12.5;
+			
+			if (this.isMoving) {
+				this.moveAnim ++;
+				if (this.moveAnim < 90) {
+					var height = this.moveAnim * 0.6;
+					
+					var g = ctx.createLinearGradient((x) * sf, (y - height) * sf, x * sf, y * sf);
+					
+					g.addColorStop(0, "rgba(255, 200, 200, 0.2");
+					g.addColorStop(1, "rgba(120, 0, 0, 0.8)");
+					
+					ctx.fillStyle = g;
+					ctx.fillRect((x + 6.75) * sf, (y - height) * sf, 12.5 * sf, height * sf);
+					
+					x += 12.5;
+					y += 12.5;
+					auras.push({fillColor: "rgba(250, 60, 50, " + (this.moveAnim / 90 * 0.3) + ")", strokeColor: "rgba(100, 0, 0, " + (this.moveAnim / 90 * 0.8) + ")", points: [
+						{x: x - 62.5, y: y - 37.5}, {x: x - 37.5, y: y - 37.5}, {x: x - 37.5, y: y - 62.5}, {x: x + 37.5, y: y - 62.5}, {x: x + 37.5, y: y - 37.5}, {x: x + 62.5, y: y - 37.5}, {x: x + 62.5, y: y + 37.5}, {x: x + 37.5, y: y + 37.5}, {x: x + 37.5, y: y + 62.5}, {x: x - 37.5, y: y + 62.5}, {x: x - 37.5, y: y + 37.5}, {x: x - 62.5, y: y + 37.5}]});
+				} else {
+					var a = (this.moveAnim - 90) * Math.PI * 0.02;
+					var height = 54 + Math.sin(a) * 8;
+					
+					var g = ctx.createLinearGradient((x) * sf, (y - height) * sf, x * sf, y * sf);
+					
+					g.addColorStop(0, "rgba(255, 200, 200, 0.2");
+					g.addColorStop(1, "rgba(120, 0, 0, 0.8)");
+					
+					ctx.fillStyle = g;
+					ctx.fillRect((x + 6.75) * sf, (y - height) * sf, 12.5 * sf, height * sf);
+					
+					x += 12.5;
+					y += 12.5;
+					auras.push({fillColor: "rgba(250, 60, 50, 0.3)", strokeColor: "rgba(100, 0, 0, 0.8)", points: [
+						{x: x - 62.5, y: y - 37.5}, {x: x - 37.5, y: y - 37.5}, {x: x - 37.5, y: y - 62.5}, {x: x + 37.5, y: y - 62.5}, {x: x + 37.5, y: y - 37.5}, {x: x + 62.5, y: y - 37.5}, {x: x + 62.5, y: y + 37.5}, {x: x + 37.5, y: y + 37.5}, {x: x + 37.5, y: y + 62.5}, {x: x - 37.5, y: y + 62.5}, {x: x - 37.5, y: y + 37.5}, {x: x - 62.5, y: y + 37.5}]});
+				}
+				x -= 12.5;
+				y -= 12.5;
+			}
+			
+			if (!isMovingPiece && mouseInside((x) * sf, (y) * sf, 25 * sf, 25 * sf) && activePlayer == this.player && md) {
+				md = false;
+				if (this.isMoving) {
+					mode = "none";
+					this.isMoving = false;
+				} else {
+					mode = "moving";
+					this.isMoving = true;
+					this.moveAnim = 0;
+					activeMover = this;
+				}
+			}
+		};
 	}
 };
 
@@ -8720,10 +9163,15 @@ var endTurn = function() {
         }
 		isPicking = true;
       }
-      if (turn == 4 && gameSettings.tier1Weapon.length) {
-        pickOptions = pickRandomInArray(p.t1pool.weapon, p.t1pool.weapon.length);
-        pickOptionsPointer = p.t1pool.weapon;
-        isPicking = true;
+      if (turn == 4) {
+		if (gameSettings.tier1Weapon.length) {
+		    pickOptions = pickRandomInArray(p.t1pool.weapon, p.t1pool.weapon.length);
+		    pickOptionsPointer = p.t1pool.weapon;
+		    isPicking = true;
+		}
+		if (gameSettings.tier1AutoUnlocks.director) {
+			p.shopPool.push("director");
+		}
       }
       if (turn == 5) {
 		if (gameSettings.hasAppraiser) {
@@ -8746,15 +9194,20 @@ var endTurn = function() {
         	p.shopPool.push("firing array bp");
 		}
       }
-      if (turn == 6 && p.t1pool.weapon.length) {
-		if (gameSettings.hasMosquito) {
-			p.t1pool.weapon.push("mosquito");
+      if (turn == 6) {
+		if (p.t1pool.weapon.length) {
+			if (gameSettings.hasMosquito) {
+				p.t1pool.weapon.push("mosquito");
+			}
+	        pickOptions = pickRandomInArray(p.t1pool.weapon, p.t1pool.weapon.length);
+	        pickOptionsPointer = p.t1pool.weapon;
+	        isPicking = true;
+			if (gameSettings.hasBoardExpansion) {
+	        	isPulsing = true;
+			}
 		}
-        pickOptions = pickRandomInArray(p.t1pool.weapon, p.t1pool.weapon.length);
-        pickOptionsPointer = p.t1pool.weapon;
-        isPicking = true;
-		if (gameSettings.hasBoardExpansion) {
-        	isPulsing = true;
+		if (gameSettings.tier1AutoUnlocks.pillar) {
+			p.shopPool.push("pillar");
 		}
       }
       if (turn == 7 && gameSettings.hasBoardExpansion) {
@@ -10828,6 +11281,96 @@ sf);
 	}
 	
 	ctx.lineJoin = "miter";
+  } else if (type == "director") {
+  	x += 12.5;
+	y += 12.5;
+	
+	var a = 0;
+	if (rotation == "up") {
+		a = Math.PI * -0.5;
+	} else if (rotation == "down") {
+		a = Math.PI * 0.5;
+	} else if (rotation == "left") {
+		a = Math.PI;
+	}
+	
+	ctx.strokeStyle = "rgba(0, 0, 0, 0.5)";
+	ctx.lineWidth = 9 * sf;
+	ctx.beginPath();
+	ctx.moveTo((x + Math.cos(a + Math.PI) * 12) * sf, (y + Math.sin(a + Math.PI) * 12) * sf);
+	ctx.lineTo((x + Math.cos(a) * 12) * sf, (y + Math.sin(a) * 12) * sf);
+	ctx.stroke();
+	
+	ctx.lineWidth = 8 * sf;
+	ctx.beginPath();
+	ctx.moveTo((x - 9) * sf, (y - 9) * sf);
+	ctx.lineTo((x + 9) * sf, (y + 9) * sf);
+	ctx.moveTo((x + 9) * sf, (y - 9) * sf);
+	ctx.lineTo((x - 9) * sf, (y + 9) * sf);
+	ctx.stroke();
+	
+	ctx.strokeStyle = "rgba(180, 180, 180, 0.5)";
+	ctx.lineWidth = 7 * sf;
+	ctx.beginPath();
+	ctx.moveTo((x + Math.cos(a + Math.PI) * 11) * sf, (y + Math.sin(a + Math.PI) * 11) * sf);
+	ctx.lineTo((x + Math.cos(a) * 11) * sf, (y + Math.sin(a) * 11) * sf);
+	ctx.stroke();
+	
+	ctx.strokeStyle = "rgba(80, 80, 80, 0.5)";
+	ctx.lineWidth = 6 * sf;
+	ctx.beginPath();
+	ctx.moveTo((x - 9) * sf, (y - 9) * sf);
+	ctx.lineTo((x + 9) * sf, (y + 9) * sf);
+	ctx.moveTo((x + 9) * sf, (y - 9) * sf);
+	ctx.lineTo((x - 9) * sf, (y + 9) * sf);
+	ctx.stroke();
+  } else if (type == "pillar") {
+  	x += 12.5;
+	y += 12.5;
+	 
+	var a = Math.PI * -0.5;
+	
+	var colors = ["rgba(60, 0, 0, 0.5)"];
+	var shapes = [[{x: -10, y: -12.5}, {x: 10, y: -12.5}, {x: 6.5, y: -7.5}, {x: 6.5, y: 7.5}, {x: 10, y: 12.5}, {x: -10, y: 12.5}, {x: -6.5, y: 7.5}, {x: -6.5, y: -7.5}]];
+	
+	for(var l = 0; l < shapes.length; l++) {
+		ctx.fillStyle = colors[l];
+		ctx.beginPath();
+		for(var g = 0; g < shapes[l].length; g++) {
+			if (g == 0) {
+				ctx.moveTo((x + Math.cos(a + Math.PI * 0.5) * shapes[l][g].x + Math.cos(a + Math.PI) * shapes[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * shapes[l][g].x + Math.sin(a + Math.PI) * shapes[l][g].y) * sf);
+			} else {
+				ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * shapes[l][g].x + Math.cos(a + Math.PI) * shapes[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * shapes[l][g].x + Math.sin(a + Math.PI) * shapes[l][g].y) * sf);
+			}
+		}
+		ctx.fill();
+	}
+	
+	var w = 0.6;
+	
+	var t = 20 / 6;
+	
+	var v = 13 / 6;
+	
+	var b = Math.PI * 0.125;
+	
+	for(var gilb = 0; gilb < 5; gilb ++) {
+		ctx.fillStyle = "rgba(" + (200 + 40 * (1 - Math.sin(b)) - Math.abs(2 - gilb) * (40 + 40 * (1 - Math.sin(b)))) + ", " + (60 + Math.abs(2 - gilb) * -20) + ", 10, 0.5)";
+		ctx.beginPath();
+		ctx.moveTo((x - 10 + t * (gilb + 1) + w) * sf, (y - 12.5) * sf);
+		ctx.lineTo((x - (6 + Math.sin(b)) + v * (gilb + 1) + w) * sf, (y - 7.5) * sf);
+		b += Math.PI * 0.16;
+		ctx.lineTo((x - (6 + Math.sin(b)) + v * (gilb + 1) + w) * sf, (y + 7.5) * sf);
+		ctx.lineTo((x - 10 + t * (gilb + 1) + w) * sf, (y + 12.5) * sf);
+		ctx.lineTo((x - 10 + t * (gilb + 1) - w) * sf, (y + 12.5) * sf);
+		ctx.lineTo((x - (6 + Math.sin(b)) + v * (gilb + 1) - w) * sf, (y + 7.5) * sf);
+		b += Math.PI * 0.16;
+		ctx.lineTo((x - (6 + Math.sin(b)) + v * (gilb + 1) - w) * sf, (y - 7.5) * sf);
+		ctx.lineTo((x - 10 + t * (gilb + 1) - w) * sf, (y - 12.5) * sf);
+		ctx.fill();
+		
+		b += Math.PI * 0.16;
+	}
   }
 };
 
@@ -10866,11 +11409,19 @@ var initialize = function() {
 		}
 		
 		if (gameSettings.startingOptions.smelterSwap) {
-			startingOptions.push({name: "generator swap", picked: false, description: "Remove generator from your shop pool. Gain a smelter to your inventory."});
+			startingOptions.push({name: "generator swap", picked: false, description: "Remove generator from your shop pool. Gain a smelter to your inventory.", costs: []});
 		}
 		
 		if (gameSettings.startingOptions.combatSwap) {
-			startingOptions.push({name: "combat base", picked: false, description: "You can no longer sell items at your base. Gain 8 scrap per damage when hitting your opponent's pieces, and gain 20 scrap per damage when hitting your opponent's base."});
+			startingOptions.push({name: "combat base", picked: false, description: "You can no longer sell items at your base. Gain 8 scrap per damage when hitting your opponent's pieces, and gain 20 scrap per damage when hitting your opponent's base.", costs: []});
+		}
+		
+		if (gameSettings.startingOptions.earlyLogistics) {
+			startingOptions.push({name: "early logistics", picked: false, description: "Lose 2 starting pipes in exchange for 1 jumper.", costs: [{item: "pipe", amount: 2}]});
+		}
+		
+		if (gameSettings.startingOptions.earlyLogistics) {
+			startingOptions.push({name: "pillar swap", picked: false, description: "Lose ALL starting pieces in exchange for 1 pillar.", costs: [{item: "pipe", amount: 3}, {item: "generator", amount: 1}]});
 		}
 	}
 	
@@ -10883,7 +11434,7 @@ var initialize = function() {
 	
 	platforms = [];
 	
-  var base = new platform(8, 3, 8, 8, "main")
+  var base = new platform(8, 3, 8, 8, "main", {costMaps: [{name: "logistics", tiles: [12, 10, 5, 2, 0, 0, 0, 0]}, {name: "production", tiles: [20, 16, 10, 8, 5, 0, 0, 0]}, {name: "expensive", tiles: [50, 40, 30, 20, 10, 0, 0, 0]}], banMaps: [{name: "standard", tiles: [{x: 3, y: 1}, {x: 4, y: 2}, {x: 5, y: 2}, {x: 6, y: 1}]}, {name: "restrictive", tiles: [{x: 1, y: 1}, {x: 2, y: 1}, {x: 3, y: 1}, {x: 6, y: 1}, {x: 7, y: 1}, {x: 8, y: 1}, {x: 3, y: 2}, {x: 4, y: 2}, {x: 5, y: 2}, {x: 6, y: 2}, {x: 4, y: 3}, {x: 5, y: 3}]}, {name: "heavily restrictive", tiles: [{x: 1, y: 1}, {x: 2, y: 1}, {x: 3, y: 1}, {x: 6, y: 1}, {x: 7, y: 1}, {x: 8, y: 1}, {x: 1, y: 2}, {x: 2, y: 2}, {x: 3, y: 2}, {x: 4, y: 2}, {x: 5, y: 2}, {x: 6, y: 2}, {x: 7, y: 2}, {x: 8, y: 2}, {x: 2, y: 3}, {x: 3, y: 3}, {x: 4, y: 3}, {x: 5, y: 3}, {x: 6, y: 3}, {x: 7, y: 3}]}]});
   var grid = base.grid
   platforms.push(base);
   //p1 base
@@ -11067,6 +11618,9 @@ var returnCompositeSet = function(name) {
 
 var currentItems = 0;
 var currentVariant = 1;
+
+var pieceTileMap = [{piece: "pipe", costMap: "logistics", banMap: "standard"}];
+
 var place_phase = function() {
 	
   if (activePlayer == 1) {
@@ -11171,7 +11725,7 @@ var place_phase = function() {
      	  ctx.strokeStyle = "rgb(200, 255, 20)"
         ctx.lineWidth = 3 * sf;
         ctx.strokeRect((205 + i * 39) * sf, 410 * sf, 35 * sf, 35 * sf)
-		selectedType = currentItems[itemSelected - 1];
+		selectedType = currentItems[itemSelected - 1].item;
       }
       if (mouseInside((205 + i * 39) * sf, 410 * sf, 35 * sf, 35 * sf) && md) {
       	md = false
@@ -11234,36 +11788,38 @@ var place_phase = function() {
     } else {
       curPlayer = p2;
     }
+	
     if (comp == false) {
       var index = accessPoint(x + 1, y + 1, "main")
       if (index == 0 && index != null) {
-        var temp = getCostAtPoint(currentItems[itemSelected - 1].item, getCoordsOnPlatform(x, y).x, getCoordsOnPlatform(x, y).y, getCoordsOnPlatform(x, y).platform, activePlayer);
+		var p = getCoordsOnPlatform(x, y);
+		
+		var cost = p.platform.returnCostAtPoint(p.x + 1, p.y + 1, currentItems[itemSelected - 1].item);
+        if (cost != undefined && cost != "banned") {
     	  ghost(x * 25, y * 25, currentItems[itemSelected - 1].item, currentVariant, rot)
-        if (temp) {
           ctx.fillStyle = "rgb(40, 100, 180)";
-          ctx.fillRect(mx, my, 100 * sf, 40 * sf);
+          ctx.fillRect(mx, my, 100 * sf, 22 * sf);
           ctx.fillStyle = "rgb(0, 0, 0)";
           ctx.font = (16 * sf) + "px Courier New";
           ctx.textAlign = "left";
-          ctx.fillText("cost: " + temp.cost, mx + 5 * sf, my + 10 * sf);
-          ctx.fillText("time: " + temp.time, mx + 5 * sf, my + 28 * sf);
-        }
-        if (md) {
-          if (currentItems[itemSelected - 1].amount > 0) {
-            if (curPlayer.scrap >= temp.cost) {
-              curPlayer.scrap -= temp.cost;
-        	    md = false;
-              var selectedPlatform = getPlatform(x, y)
-              var px = getCoordsOnPlatform(x, y).x;
-              var py = getCoordsOnPlatform(x, y).y;
-     		  selectedPlatform.grid[px][py] = new piece(x + 1, y + 1, currentItems[itemSelected - 1].item, currentVariant, rot, activePlayer, "main");
-              if (isMultiplayer) {
-			  	send_action("place", {x: x + 1, y: y + 1, type: currentItems[itemSelected - 1].item, variant: currentVariant, direction: rot, player: activePlayer, board: "main"});
-			  }
-				currentItems[itemSelected - 1].amount --;
-            }
-          }
-        }
+          ctx.fillText("cost: " + cost, mx + 5 * sf, my + 10 * sf);
+	        if (md) {
+	          if (currentItems[itemSelected - 1].amount > 0) {
+	            if (curPlayer.scrap >= cost) {
+	              curPlayer.scrap -= cost;
+	        	    md = false;
+	              var selectedPlatform = getPlatform(x, y)
+	              var px = getCoordsOnPlatform(x, y).x;
+	              var py = getCoordsOnPlatform(x, y).y;
+	     		  selectedPlatform.grid[px][py] = new piece(x + 1, y + 1, currentItems[itemSelected - 1].item, currentVariant, rot, activePlayer, "main");
+	              if (isMultiplayer) {
+				  	send_action("place", {x: x + 1, y: y + 1, type: currentItems[itemSelected - 1].item, variant: currentVariant, direction: rot, player: activePlayer, board: "main"});
+				  }
+					currentItems[itemSelected - 1].amount --;
+	            }
+	          }
+	        }
+		}
       }
     } else {
       var offset = 0;
@@ -11283,7 +11839,23 @@ var place_phase = function() {
       } else {
         tiles = comp.tiles.right;
       }
+	  
+	  var c = 0;
+	  
       for(var i = 0; i < tiles.length; i++) {
+		
+		
+		var p = getCoordsOnPlatform(x + tiles[i].position.x, y + tiles[i].position.y);
+		  
+		if (p) {
+			var cost = p.platform.returnCostAtPoint(p.x + 1, p.y + 1, currentItems[itemSelected - 1].item);
+		}
+		if (cost != "banned" && c != "banned") {
+			c += cost;
+		} else {
+			c = "banned";
+		}
+		
         var index = accessPoint(x + tiles[i].position.x + 1, y + tiles[i].position.y + 1, "main");
         if (md) {
           console.log(index);
@@ -11292,24 +11864,20 @@ var place_phase = function() {
           works = false;
         }
       }
-      if (works) {
-        var temp = getCostAtPoint(currentItems[itemSelected - 1].item, getCoordsOnPlatform(x, y).x, getCoordsOnPlatform(x, y).y, getCoordsOnPlatform(x, y).platform, activePlayer);
-        if (temp) {
+      if (works && c != "banned") {
           ctx.fillStyle = "rgb(40, 100, 180)";
-          ctx.fillRect(mx, my, 100 * sf, 40 * sf);
+          ctx.fillRect(mx, my, 100 * sf, 22 * sf);
           ctx.fillStyle = "rgb(0, 0, 0)";
           ctx.font = (16 * sf) + "px Courier New";
           ctx.textAlign = "left";
-          ctx.fillText("cost: " + temp.cost, mx + 5 * sf, my + 10 * sf);
-          ctx.fillText("time: " + temp.time, mx + 5 * sf, my + 28 * sf);
-        }
+          ctx.fillText("cost: " + c, mx + 5 * sf, my + 10 * sf);
         for(var i = 0; i < tiles.length; i++) {
           ghost((x + tiles[i].position.x) * 25 + offset, (y + tiles[i].position.y) * 25 + offset, tiles[i].name, currentVariant, tiles[i].rotation);
         }
         if (md) {
           if (currentItems[itemSelected - 1].amount > 0) {
-            if (curPlayer.scrap >= temp.cost) {
-              curPlayer.scrap -= temp.cost;
+            if (curPlayer.scrap >= c) {
+              curPlayer.scrap -= c;
         	    md = false;
               for(var i = 0; i < tiles.length; i++) {
                 var selectedPlatform = getPlatform(x, y)
@@ -13840,6 +14408,92 @@ var drawIcon = function(icon, x, y) {
 	}
 	
 	ctx.lineJoin = "miter";
+  } else if (icon == "director") {
+	
+	var a = 0;
+	if (rotation == "up") {
+		a = Math.PI * -0.5;
+	} else if (rotation == "down") {
+		a = Math.PI * 0.5;
+	} else if (rotation == "left") {
+		a = Math.PI;
+	}
+	
+	ctx.strokeStyle = "rgb(0, 0, 0)";
+	ctx.lineWidth = 9 * sf;
+	ctx.beginPath();
+	ctx.moveTo((x + Math.cos(a + Math.PI) * 12) * sf, (y + Math.sin(a + Math.PI) * 12) * sf);
+	ctx.lineTo((x + Math.cos(a) * 12) * sf, (y + Math.sin(a) * 12) * sf);
+	ctx.stroke();
+	
+	ctx.lineWidth = 8 * sf;
+	ctx.beginPath();
+	ctx.moveTo((x - 9) * sf, (y - 9) * sf);
+	ctx.lineTo((x + 9) * sf, (y + 9) * sf);
+	ctx.moveTo((x + 9) * sf, (y - 9) * sf);
+	ctx.lineTo((x - 9) * sf, (y + 9) * sf);
+	ctx.stroke();
+	
+	ctx.strokeStyle = "rgb(180, 180, 180)";
+	ctx.lineWidth = 7 * sf;
+	ctx.beginPath();
+	ctx.moveTo((x + Math.cos(a + Math.PI) * 11) * sf, (y + Math.sin(a + Math.PI) * 11) * sf);
+	ctx.lineTo((x + Math.cos(a) * 11) * sf, (y + Math.sin(a) * 11) * sf);
+	ctx.stroke();
+	
+	ctx.strokeStyle = "rgb(80, 80, 80)";
+	ctx.lineWidth = 6 * sf;
+	ctx.beginPath();
+	ctx.moveTo((x - 9) * sf, (y - 9) * sf);
+	ctx.lineTo((x + 9) * sf, (y + 9) * sf);
+	ctx.moveTo((x + 9) * sf, (y - 9) * sf);
+	ctx.lineTo((x - 9) * sf, (y + 9) * sf);
+	ctx.stroke();
+  } else if (icon == "pillar") {
+	 
+	var a = Math.PI * -0.5;
+	
+	var colors = ["rgb(60, 0, 0)"];
+	var shapes = [[{x: -10, y: -12.5}, {x: 10, y: -12.5}, {x: 6.5, y: -7.5}, {x: 6.5, y: 7.5}, {x: 10, y: 12.5}, {x: -10, y: 12.5}, {x: -6.5, y: 7.5}, {x: -6.5, y: -7.5}]];
+	
+	for(var l = 0; l < shapes.length; l++) {
+		ctx.fillStyle = colors[l];
+		ctx.beginPath();
+		for(var g = 0; g < shapes[l].length; g++) {
+			if (g == 0) {
+				ctx.moveTo((x + Math.cos(a + Math.PI * 0.5) * shapes[l][g].x + Math.cos(a + Math.PI) * shapes[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * shapes[l][g].x + Math.sin(a + Math.PI) * shapes[l][g].y) * sf);
+			} else {
+				ctx.lineTo((x + Math.cos(a + Math.PI * 0.5) * shapes[l][g].x + Math.cos(a + Math.PI) * shapes[l][g].y) * sf, (y + Math.sin(a + Math.PI * 0.5) * shapes[l][g].x + Math.sin(a + Math.PI) * shapes[l][g].y) * sf);
+			}
+		}
+		ctx.fill();
+	}
+	
+	var w = 0.6;
+	
+	var t = 20 / 6;
+	
+	var v = 13 / 6;
+	
+	var b = Math.PI * 0.125;
+	
+	for(var gilb = 0; gilb < 5; gilb ++) {
+		ctx.fillStyle = "rgb(" + (200 + 40 * (1 - Math.sin(b)) - Math.abs(2 - gilb) * (40 + 40 * (1 - Math.sin(b)))) + ", " + (60 + Math.abs(2 - gilb) * -20) + ", 10)";
+		ctx.beginPath();
+		ctx.moveTo((x - 10 + t * (gilb + 1) + w) * sf, (y - 12.5) * sf);
+		ctx.lineTo((x - (6 + Math.sin(b)) + v * (gilb + 1) + w) * sf, (y - 7.5) * sf);
+		b += Math.PI * 0.16;
+		ctx.lineTo((x - (6 + Math.sin(b)) + v * (gilb + 1) + w) * sf, (y + 7.5) * sf);
+		ctx.lineTo((x - 10 + t * (gilb + 1) + w) * sf, (y + 12.5) * sf);
+		ctx.lineTo((x - 10 + t * (gilb + 1) - w) * sf, (y + 12.5) * sf);
+		ctx.lineTo((x - (6 + Math.sin(b)) + v * (gilb + 1) - w) * sf, (y + 7.5) * sf);
+		b += Math.PI * 0.16;
+		ctx.lineTo((x - (6 + Math.sin(b)) + v * (gilb + 1) - w) * sf, (y - 7.5) * sf);
+		ctx.lineTo((x - 10 + t * (gilb + 1) - w) * sf, (y - 12.5) * sf);
+		ctx.fill();
+		
+		b += Math.PI * 0.16;
+	}
   }
 }
 
@@ -14252,7 +14906,11 @@ var shop = function() {
       tempo.cost = 42;
     } else if (s[selectedItem] == "perfect") {
       tempo.cost = 45;
-    }
+    } else if (s[selectedItem] == "director") {
+	  tempo.cost = 24;
+	} else if (s[selectedItem] == "pillar") {
+	  tempo.cost = 65;
+	}
 	
 	selectedType = s[selectedItem];
 	
@@ -14838,6 +15496,174 @@ var deleting = function() {
   ctx.strokeRect(450 * sf, 365 * sf, 30 * sf, 30 * sf)
 };
 
+var moverPiece = 0;
+
+var movingAnim = 0;
+var mdAnim = 0;
+
+var activeMover = 0;
+
+var isMovingPiece = false;
+var pieceMoving = 0;
+
+var moving = function() {
+	var movingAnimTime = 30;
+	
+	if (activeMover) {
+		if (activeMover.type == "pillar") {
+			if (!isMovingPiece) {
+				for(var i = 0; i < activeMover.movableTiles.length; i++) {
+					var t = activeMover.movableTiles[i];
+					var fx = activeMover.x + t.x;
+					var fy = activeMover.y + t.y;
+					if (mouseInside((fx - 1) * 25 * sf, (fy - 1) * 25 * sf, 25 * sf, 25 * sf) && !isMovingPiece && md && accessPoint(fx, fy, activeMover.level)) {
+						pieceMoving = accessPoint(fx, fy, activeMover.level);
+						if ((pieceMoving.player == activeMover.player || activeMover.specialMovesLeft > 0) && pieceMoving.isMovable != false) {
+							isMovingPiece = true;
+							pieceMoving.drawOnTop = true;
+							pieceMoving.hasDrawOffset = true;
+							if (pieceMoving.player != activeMover.player) {
+								activeMover.specialMovesLeft --;
+							}
+						}
+					}
+				}
+			} else {
+				var basex = pieceMoving.x * 25 - 25;
+				var basey = pieceMoving.y * 25 - 25;
+				pieceMoving.drawOffset = {x: (mx / sf) - basex - 12.5, y: (my / sf) - basey - 12.5};
+				if (!md) {
+					var hasFound = false;
+					for(var i = 0; i < activeMover.movableTiles.length; i++) {
+						var t = activeMover.movableTiles[i];
+						var fx = activeMover.x + t.x;
+						var fy = activeMover.y + t.y;
+						if (mouseInside((fx - 1) * 25 * sf, (fy - 1) * 25 * sf, 25 * sf, 25 * sf)) {
+							var tr = accessPoint(fx, fy);
+							if (tr == "0") {
+								hasFound = true;
+								var p = getCoordsOnPlatform(fx, fy);
+								
+								var originalpos = {x: pieceMoving.x, y: pieceMoving.y};
+								
+								pieceMoving.x = p.x + p.platform.x;
+								pieceMoving.y = p.y + p.platform.y;
+								pieceMoving.drawOffset = {x: 0, y: 0};
+								pieceMoving.hasDrawOffset = false;
+								pieceMoving.drawOnTop = false;
+								isMovingPiece = false;
+								
+								p.platform.grid[p.x - 1][p.y - 1] = pieceMoving;
+								
+								var p = getCoordsOnPlatform(originalpos.x, originalpos.y);
+								p.platform.grid[p.x - 1][p.y - 1] = 0;
+								
+								break;
+							}
+						}
+					}
+					if (!hasFound) {
+						pieceMoving.drawOffset = {x: 0, y: 0};
+						pieceMoving.hasDrawOffset = false;
+						pieceMoving.drawOnTop = false;
+						isMovingPiece = false;
+					}
+				}
+			}
+			
+			//art
+			ctx.fillStyle = "rgb(180, 20, 50)";
+			movingAnim ++;
+			if (md) {
+				if (mdAnim <= movingAnimTime) {
+					mdAnim ++;
+				}
+			} else {
+				if (mdAnim > 0) {
+					mdAnim --;
+				}
+			}
+			//x, y, size, angle
+			var tendrils = [];
+			
+			var tparams = [{x: (mx / sf), y: (my / sf) - 12.5, radius: 11, sAngle: 0, angleStep: Math.PI * 0.1, sSize: 6, sizeStep: -1.5, numSteps: 5},
+				{x: (mx / sf), y: (my / sf) + 12.5, radius: 14, sAngle: Math.PI, angleStep: Math.PI * 0.13, sSize: 7.5, sizeStep: -7.5 / 4, numSteps: 5},
+				{x: (mx / sf), y: (my / sf) - 12.5, radius: 11, sAngle: Math.PI, angleStep: Math.PI * -0.1, sSize: 6, sizeStep: -1.5, numSteps: 5},
+				{x: (mx / sf), y: (my / sf) + 12.5, radius: 14, sAngle: 0, angleStep: Math.PI * -0.13, sSize: 7.5, sizeStep: -7.5 / 4, numSteps: 5}];
+			for(var i = 0; i < tparams.length; i++) {
+				var t = tparams[i];
+				tendrils.push([]);
+				var a = t.sAngle;
+				var size = t.sSize;
+				for(var j = 0; j < t.numSteps; j++) {
+					tendrils[tendrils.length - 1].push({x: t.x + Math.cos(a) * t.radius, y: t.y + Math.sin(a) * t.radius, size: size, angle: a});
+					a += t.angleStep;
+					size += t.sizeStep;
+					if (j > 0) {
+						tendrils[tendrils.length - 1][j - 1].angle = Math.atan2(tendrils[tendrils.length - 1][j].y - tendrils[tendrils.length - 1][j - 1].y, tendrils[tendrils.length - 1][j].x - tendrils[tendrils.length - 1][j - 1].x);
+					}
+				}
+			}
+			
+			for(var i = 0; i < tendrils.length; i++) {
+				var t = tendrils[i];
+				ctx.beginPath();
+				ctx.arc(t[0].x * sf, t[0].y * sf, Math.sin((mdAnim) / (movingAnimTime) * Math.PI * 0.5) * t[0].size / 2 * sf, t[0].angle + Math.PI * 0.5, t[0].angle + Math.PI * 1.5, false);
+				ctx.fill();
+				
+				var oneDigit = movingAnimTime / t.length;
+				
+				var numActive = mdAnim / oneDigit;
+				
+				ctx.lineWidth = 2 * sf;
+				ctx.strokeStyle = "rgb(0, 0, 0)";
+				
+				ctx.beginPath();
+				
+				//left!!!
+				if (numActive < 1) {
+					var fSize = Math.sin((mdAnim) / (movingAnimTime) * Math.PI * 0.5) * t[0].size / 2;
+					ctx.moveTo((t[0].x + Math.cos(t[0].angle + Math.PI * -0.5) * fSize) * sf, (t[0].y + Math.sin(t[0].angle + Math.PI * -0.5) * fSize) * sf);
+				} else {
+					for(var j = 0; j < numActive - 1; j++) {
+						var fSize = Math.sin((mdAnim - oneDigit * j) / (movingAnimTime - oneDigit * j) * Math.PI * 0.5) * t[j].size / 2;
+						if (j == 0) {
+							ctx.moveTo((t[j].x + Math.cos(t[j].angle + Math.PI * -0.5) * fSize) * sf, (t[j].y + Math.sin(t[j].angle + Math.PI * -0.5) * fSize) * sf);
+						} else {
+							ctx.lineTo((t[j].x + Math.cos(t[j].angle + Math.PI * -0.5) * fSize) * sf, (t[j].y + Math.sin(t[j].angle + Math.PI * -0.5) * fSize) * sf);
+						}
+					}
+					
+				}
+				
+				//middle thingy
+				if (numActive < t.length && numActive > 1) {
+					var prog = ((mdAnim - oneDigit * Math.floor(numActive)) / oneDigit);
+					var a = Math.atan2(t[Math.floor(numActive)].y - t[Math.floor(numActive - 1)].y, t[Math.floor(numActive)].x - t[Math.floor(numActive - 1)].x);
+					var d = Math.sqrt(Math.pow(t[Math.floor(numActive)].x - t[Math.floor(numActive - 1)].x, 2) + Math.pow(t[Math.floor(numActive)].y - t[Math.floor(numActive - 1)].y, 2));
+					
+					ctx.lineTo((t[Math.floor(numActive - 1)].x + Math.cos(a) * (d * prog)) * sf, (t[Math.floor(numActive - 1)].y + Math.sin(a) * (d * prog)) * sf);
+				}
+				
+				if (numActive < 1) {
+					var fSize = Math.sin((mdAnim) / (movingAnimTime) * Math.PI * 0.5) * t[0].size / 2;
+					ctx.lineTo((t[0].x + Math.cos(t[0].angle + Math.PI * 0.5) * fSize) * sf, (t[0].y + Math.sin(t[0].angle + Math.PI * 0.5) * fSize) * sf);
+				} else {
+					for(var j = Math.floor(numActive - 1); j >= 0; j--) {
+						var fSize = Math.sin((mdAnim - oneDigit * j) / (movingAnimTime - oneDigit * j) * Math.PI * 0.5) * t[j].size / 2;
+						if (j == 0) {
+							ctx.lineTo((t[j].x + Math.cos(t[j].angle + Math.PI * 0.5) * fSize) * sf, (t[j].y + Math.sin(t[j].angle + Math.PI * 0.5) * fSize) * sf);
+						} else {
+							ctx.lineTo((t[j].x + Math.cos(t[j].angle + Math.PI * 0.5) * fSize) * sf, (t[j].y + Math.sin(t[j].angle + Math.PI * 0.5) * fSize) * sf);
+						}
+					}
+				}
+				
+				ctx.fill();
+			}
+		}
+	}
+}
 
 
 
@@ -15724,6 +16550,8 @@ var startingOptions = [];
 
 var isShowingStartingOptions = true;
 
+var currentStartingResources = [{item: "pipe", amount: 3}, {item: "generator", amount: 1}];
+
 var showStartingOptions = function() {
 	if (isShowingStartingOptions) {
 		ctx.fillStyle = "rgba(100, 100, 100, 0.4)";
@@ -15759,8 +16587,41 @@ var showStartingOptions = function() {
 				md = false;
 				if (startingOptions[i].picked) {
 					startingOptions[i].picked = false;
+					if (startingOptions[i].costs.length) {
+						for(var j = 0; j < startingOptions[i].costs.length; j++) {
+							for(var k = 0; k < currentStartingResources.length; k++) {
+								if (currentStartingResources[k].item == startingOptions[i].costs[j].item) {
+									currentStartingResources[k].amount += startingOptions[i].costs[j].amount;
+								}
+							}
+						}
+					}
 				} else {
-					startingOptions[i].picked = true;
+					var isGood = true;
+					var neededResources = [...startingOptions[i].costs];
+					for(var j = 0; j < neededResources.length; j++) {
+						for(var k = 0; k < currentStartingResources.length; k++) {
+							if (currentStartingResources[k].item == neededResources[j].item) {
+								if (currentStartingResources[k].amount < neededResources[j].amount) {
+									isGood = false;
+									break;
+								}
+							}
+						}
+					}
+					if (isGood) {
+						startingOptions[i].picked = true;
+						for(var j = 0; j < neededResources.length; j++) {
+							var hasfound = false;
+							for(var k = 0; k < currentStartingResources.length; k++) {
+								if (currentStartingResources[k].item == neededResources[j].item) {
+									hasfound = true;
+									currentStartingResources[k].amount -= neededResources[j].amount;
+									break;
+								}
+							}
+						}
+					}
 				}
 			}
 			
@@ -15841,6 +16702,16 @@ var showStartingOptions = function() {
 							p.items.push({item: "smelter", amount: 1});
 						} else if (startingOptions[i].name == "combat base") {
 							p.isCombatBase = true;
+						} else if (startingOptions[i].name == "early logistics") {
+							p.items.push({item: "jumper", amount: 1});
+							for(var i = 0; i < p.items.length; i++) {
+								if (p.items[i].item == "pipe") {
+									p.items[i].amount -= 2;
+								}
+								break;
+							}
+						} else if (startingOptions[i].name == "pillar swap") {
+							p.items = [{item: "pillar", amount: 1}];
 						}
 					}
 				}
@@ -17992,14 +18863,15 @@ var line = function(positions, size, color, type) {
 	}
 };
 
-var blockPreset = [{x: 250, y: 455, w: 200, h: 50, text: ["Base Pack"], textSize: 25, connections: []}, {x: 220, y: 395, w: 20, h: 20, text: ["1"], textSize: 15, connections: [0]}, {x: 280, y: 395, w: 20, h: 20, text: ["2"], textSize: 15, connections: [1]}, {x: 250, y: 350, w: 20, h: 20, text: ["3"], textSize: 15, connections: [2]}, {x: 310, y: 350, w: 20, h: 20, text: ["4"], textSize: 15, connections: [3]}, {x: 175, y: 350, w: 40, h: 40, text: ["Late", "Game", "Pack"], textSize: 11, connections: [3]}, {x: 220, y: 285, w: 40, h: 40, text: ["Alloy", "Pack"], textSize: 12, connections: [3]}, {x: 220, y: 225, w: 40, h: 40, text: ["Glass", "Pack"], textSize: 13, connections: [6]}, {x: 280, y: 285, w: 40, h: 40, text: ["Wood", "Pack"], textSize: 13, connections: [3]}, {x: 75, y: 350, w: 120, h: 20, text: ["Force Converter"], textSize: 12, connections: [5]}, {x: 75, y: 325, w: 90, h: 20, text: ["Perfect"], textSize: 13, connections: [5]}, {x: 75, y: 375, w: 100, h: 20, text: ["Jailbreak"], textSize: 13, connections: [5]}, {x: 130, y: 280, w: 90, h: 20, text: ["Artillery"], textSize: 12, connections: [5, 6]}, {x: 130, y: 220, w: 90, h: 20, text: ["Refractor"], textSize: 12, connections: [7, 5]}];
-var linePreset = [{positions: [{x: 250 , y: 430}, {x: 250 , y: 415}, {x: 220 , y: 415}, {x: 220 , y: 405}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 230 , y: 395}, {x: 270 , y: 395}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 280 , y: 385}, {x: 280 , y: 375}, {x: 250 , y: 375}, {x: 250 , y: 360}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 260 , y: 350}, {x: 300 , y: 350}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 250 , y: 340}, {x: 250 , y: 325}, {x: 280 , y: 325}, {x: 280 , y: 305}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 250 , y: 325}, {x: 220 , y: 325}, {x: 220 , y: 305}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 240 , y: 350}, {x: 195 , y: 350}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 220 , y: 265}, {x: 220 , y: 245}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 155 , y: 350}, {x: 135 , y: 350}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 145 , y: 350}, {x: 145 , y: 325}, {x: 120 , y: 325}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 145 , y: 350}, {x: 145 , y: 375}, {x: 125 , y: 375}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 175 , y: 330}, {x: 175 , y: 305}, {x: 130 , y: 305}, {x: 130 , y: 290}, {x: 130 , y: 290}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 200 , y: 285}, {x: 190 , y: 285}, {x: 190 , y: 280}, {x: 175 , y: 280}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 200 , y: 225}, {x: 190 , y: 225}, {x: 190 , y: 220}, {x: 175 , y: 220}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 130 , y: 305}, {x: 70 , y: 305}, {x: 70 , y: 250}, {x: 130 , y: 250}, {x: 130 , y: 230}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}];
+var blockPreset = [{x: 250, y: 455, w: 200, h: 50, text: ["Base Pack"], textSize: 25, connections: []}, {x: 220, y: 395, w: 20, h: 20, text: ["1"], textSize: 15, connections: [0]}, {x: 280, y: 395, w: 20, h: 20, text: ["2"], textSize: 15, connections: [1]}, {x: 250, y: 350, w: 20, h: 20, text: ["3"], textSize: 15, connections: [2]}, {x: 175, y: 350, w: 40, h: 40, text: ["Late", "Game", "Pack"], textSize: 11, connections: [3]}, {x: 220, y: 285, w: 40, h: 40, text: ["Alloy", "Pack"], textSize: 12, connections: [3]}, {x: 220, y: 225, w: 40, h: 40, text: ["Glass", "Pack"], textSize: 13, connections: [5]}, {x: 280, y: 285, w: 40, h: 40, text: ["Wood", "Pack"], textSize: 13, connections: [3]}, {x: 75, y: 350, w: 120, h: 20, text: ["Force Converter"], textSize: 12, connections: [4]}, {x: 75, y: 325, w: 90, h: 20, text: ["Perfect"], textSize: 13, connections: [4]}, {x: 75, y: 375, w: 100, h: 20, text: ["Jailbreak"], textSize: 13, connections: [4]}, {x: 75, y: 280, w: 100, h: 20, text: ["Refractor"], textSize: 13, connections: [4, 6]}, {x: 355, y: 330, w: 80, h: 20, text: ["Bonus 1"], textSize: 14, connections: [3]}, {x: 355, y: 370, w: 80, h: 20, text: ["Bonus 2"], textSize: 14, connections: [3]}];
+var linePreset = [{positions: [{x: 250 , y: 430}, {x: 250 , y: 415}, {x: 220 , y: 415}, {x: 220 , y: 405}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 230 , y: 395}, {x: 270 , y: 395}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 280 , y: 385}, {x: 280 , y: 375}, {x: 250 , y: 375}, {x: 250 , y: 360}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 250 , y: 340}, {x: 250 , y: 325}, {x: 280 , y: 325}, {x: 280 , y: 305}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 250 , y: 325}, {x: 220 , y: 325}, {x: 220 , y: 305}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 240 , y: 350}, {x: 195 , y: 350}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 220 , y: 265}, {x: 220 , y: 245}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 155 , y: 350}, {x: 135 , y: 350}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 145 , y: 350}, {x: 145 , y: 325}, {x: 120 , y: 325}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 145 , y: 350}, {x: 145 , y: 375}, {x: 125 , y: 375}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 175 , y: 330}, {x: 175 , y: 300}, {x: 75 , y: 300}, {x: 75 , y: 290}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 200 , y: 225}, {x: 175 , y: 225}, {x: 175 , y: 280}, {x: 125 , y: 280}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 260 , y: 350}, {x: 290 , y: 350}, {x: 290 , y: 330}, {x: 315 , y: 330}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 260 , y: 350}, {x: 290 , y: 350}, {x: 290 , y: 370}, {x: 315 , y: 370}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}];
 
 var blockDescriptions = [{name: "Base Pack", description: "pieces: pipe, chest, harvester, generator, chipper"},
 	{name: "1", description: "pieces: drill s, appraiser. adds gold spawn on turn 3."},
 	{name: "2", description: "pieces: alpha ray, piercer"},
 	{name: "3", description: "pieces: passive healer, jumper"},
-	{name: "4", description: "pieces: firing array bp, mosquito. adds combat base starting option."},
+	{name: "Bonus 1", description: "pieces: firing array bp, mosquito. adds combat base starting option."},
+	{name: "Bonus 2", description: "pieces: pillar, director. adds pillar swap and early logistics starting options."},
 	{name: "Alloy Pack", description: "pieces: smelter. adds generator swap starting option."},
 	{name: "Glass Pack", description: "pieces: sand gatherer"},
 	{name: "Wood Pack", description: "pieces: woodcutter, polluter"},
@@ -18068,7 +18940,9 @@ var packSelect = function() {
 					polluter: false,
 					alloyHealer: false,
 					firingArrayBp: false,
-					sandGatherer: false
+					sandGatherer: false,
+					pillar: false,
+					director: false
 				},
 				
 				hasGoldSpawn: false,
@@ -18085,7 +18959,9 @@ var packSelect = function() {
 				hasStartingOptions: false,
 				startingOptions: {
 					smelterSwap: false,
-					combatSwap: false
+					combatSwap: false,
+					earlyLogistics: false,
+					pillarSwap: false
 				}
 			};
 			
@@ -18111,10 +18987,16 @@ var packSelect = function() {
 					} else if (t === "3") {
 						gameSettings.tier1AutoUnlocks.jumper = true;
 						gameSettings.tier1AutoUnlocks.passiveHealer = true;
-					} else if (t === "4") {
+					} else if (t === "Bonus 1") {
 						gameSettings.hasMosquito = true;
 						gameSettings.tier1AutoUnlocks.firingArrayBp = true;
 						gameSettings.startingOptions.combatSwap = true;
+						gameSettings.hasStartingOptions = true;
+					} else if (t === "Bonus 2") {
+						gameSettings.tier1AutoUnlocks.director = true;
+						gameSettings.tier1AutoUnlocks.pillar = true;
+						gameSettings.startingOptions.pillarSwap = true;
+						gameSettings.startingOptions.earlyLogistics = true;
 						gameSettings.hasStartingOptions = true;
 					} else if (t === "Alloy Pack") {
 						gameSettings.tier1Econ.push("smelter")
@@ -18152,6 +19034,8 @@ var packSelect = function() {
 	}
 	ctx.strokeRect(360 * sf, 430 * sf, 130 * sf, 50 * sf)
 }
+
+var auras = [];
 
 var loop = function() {
   screenWidth = window.innerWidth
@@ -18299,6 +19183,34 @@ if (whereAt == "mainMenu") {
     platforms[i].render()
     globalRRot += Math.PI * 0.01;
   }
+  
+  for(var i = 0; i < auras.length; i++) {
+ 	ctx.fillStyle = auras[i].fillColor;
+	ctx.beginPath();
+	for(var j = 0; j < auras[i].points.length; j++) {
+		if (j == 0) {
+			ctx.moveTo(auras[i].points[j].x * sf, auras[i].points[j].y * sf);
+		} else {
+			ctx.lineTo(auras[i].points[j].x * sf, auras[i].points[j].y * sf);
+		}
+	}
+	ctx.fill();
+	
+	ctx.strokeStyle = auras[i].strokeColor;
+	ctx.lineWidth = auras[i].lineWidth * sf;
+	ctx.beginPath();
+	for(var j = 0; j < auras[i].points.length; j++) {
+		if (j == 0) {
+			ctx.moveTo(auras[i].points[j].x * sf, auras[i].points[j].y * sf);
+		} else {
+			ctx.lineTo(auras[i].points[j].x * sf, auras[i].points[j].y * sf);
+		}
+	}
+	ctx.lineTo(auras[i].points[0].x * sf, auras[i].points[0].y * sf);
+	ctx.stroke();
+  }
+  auras = [];
+  
   //pulsing/isSplitting
 
   if (isPulsing) {
@@ -18398,58 +19310,16 @@ if (whereAt == "mainMenu") {
       }
 
       if (splitTime == 106) {
-        var p1pipecost = [
-        [12, 10, 5, 2, 0, 0, 0, 0, 0, 0], 
-        [12, 10, 5, 2, 0, 0, 0, 0, 0, 0], 
-        [12, 10, 5, 2, 0, 0, 0, 0, 0, 0], 
-        [12, 10, 5, 2, 0, 0, 0, 0, 0, 0], 
-        [12, 10, 5, 2, 0, 0, 0, 0, 0, 0], 
-        [12, 10, 5, 2, 0, 0, 0, 0, 0, 0], 
-        [12, 10, 5, 2, 0, 0, 0, 0, 0, 0],
-        [12, 10, 5, 2, 0, 0, 0, 0, 0, 0],
-        [12, 10, 5, 2, 0, 0, 0, 0, 0, 0], 
-        [12, 10, 5, 2, 0, 0, 0, 0, 0, 0]];
-        var p2pipecost = [
-        [0, 0, 0, 0, 0, 0, 2, 5, 10, 12], 
-        [0, 0, 0, 0, 0, 0, 2, 5, 10, 12], 
-        [0, 0, 0, 0, 0, 0, 2, 5, 10, 12], 
-        [0, 0, 0, 0, 0, 0, 2, 5, 10, 12], 
-        [0, 0, 0, 0, 0, 0, 2, 5, 10, 12], 
-        [0, 0, 0, 0, 0, 0, 2, 5, 10, 12], 
-        [0, 0, 0, 0, 0, 0, 2, 5, 10, 12],
-        [0, 0, 0, 0, 0, 0, 2, 5, 10, 12],
-        [0, 0, 0, 0, 0, 0, 2, 5, 10, 12], 
-        [0, 0, 0, 0, 0, 0, 2, 5, 10, 12]];
-        var a = 5;
-        var b = 8;
-        var c = 10;
-        var d = 16;
-        var e = 20;
-        var f = 28;
-        var p1prodcost = [
-        [f, e, d, c, b, a, 0, 0, 0, 0], 
-        [f, e, d, c, b, a, 0, 0, 0, 0],
-        [f, e, d, c, b, a, 0, 0, 0, 0],
-        [f, e, d, c, b, a, 0, 0, 0, 0],
-        [f, e, d, c, b, a, 0, 0, 0, 0],
-        [f, e, d, c, b, a, 0, 0, 0, 0],
-        [f, e, d, c, b, a, 0, 0, 0, 0],
-        [f, e, d, c, b, a, 0, 0, 0, 0],
-        [f, e, d, c, b, a, 0, 0, 0, 0],
-        [f, e, d, c, b, a, 0, 0, 0, 0]]
-        var p2prodcost = [
-        [0, 0, 0, 0, a, b, c, d, e, f], 
-        [0, 0, 0, 0, a, b, c, d, e, f], 
-        [0, 0, 0, 0, a, b, c, d, e, f], 
-        [0, 0, 0, 0, a, b, c, d, e, f], 
-        [0, 0, 0, 0, a, b, c, d, e, f], 
-        [0, 0, 0, 0, a, b, c, d, e, f], 
-        [0, 0, 0, 0, a, b, c, d, e, f], 
-        [0, 0, 0, 0, a, b, c, d, e, f], 
-        [0, 0, 0, 0, a, b, c, d, e, f], 
-        [0, 0, 0, 0, a, b, c, d, e, f]]
         var main = platforms[0];
-        var np = new platform(7, 2, 10, 10, "main", {tiles: {p1: {pipe: {cost: p1pipecost}, production: {cost: p1prodcost}}, p2: {pipe: {cost: p2pipecost}, production: {cost: p2prodcost}}}});
+        var np = new platform(7, 2, 10, 10, "main", {
+		costMaps: [
+			{name: "production", tiles: [20, 16, 10, 8, 5, 2, 0, 0, 0, 0]},
+			{name: "logistics", tiles: [16, 10, 8, 5, 2, 0, 0, 0, 0, 0]},
+			{name: "expensive", tiles: [70, 57, 45, 34, 22, 12, 6, 0, 0, 0, 0]}], 
+		banMaps: [
+			{name: "standard", tiles: [{x: 3, y: 1}, {x: 4, y: 2}, {x: 5, y: 3}, {x: 6, y: 3}, {x: 7, y: 2}, {x: 8, y: 1}]},
+			{name: "restrictive", tiles: [{x: 3, y: 1}, {x: 4, y: 2}, {x: 5, y: 3}, {x: 6, y: 3}, {x: 7, y: 2}, {x: 8, y: 1}, {x: 1, y: 1}, {x: 2, y: 1}, {x: 3, y: 2}, {x: 4, y: 3}, {x: 7, y: 3}, {x: 8, y: 2}, {x: 9, y: 1}, {x: 10, y: 1}, {x: 2, y: 2}, {x: 9, y: 2}]},
+			{name: "heavily restrictive", tiles: [{x: 3, y: 1}, {x: 4, y: 2}, {x: 5, y: 3}, {x: 6, y: 3}, {x: 7, y: 2}, {x: 8, y: 1}, {x: 1, y: 1}, {x: 2, y: 1}, {x: 3, y: 2}, {x: 4, y: 3}, {x: 9, y: 3}, {x: 9, y: 2}, {x: 9, y: 1}, {x: 10, y: 1}, {x: 1, y: 2}, {x: 2, y: 3}, {x: 3, y: 3}, {x: 4, y: 4}, {x: 5, y: 4}, {x: 6, y: 4}, {x: 7, y: 4}, {x: 8, y: 4}, {x: 8, y: 2}, {x: 10, y: 2}, {x: 2, y: 2}, {x: 7, y: 3}, {x: 8, y: 3}, {x: 3, y: 4}]}]});
         
 		if (isMultiplayer) {
 			if (userPlayer == 1) {
@@ -18635,6 +19505,8 @@ if (whereAt == "mainMenu") {
     deleting();
   } else if (mode == "eoting") {
     drawSequence();
+  } else if (mode == "moving") {
+  	moving();
   } else if (mode == "none") {
     playerStats();
     //place button
