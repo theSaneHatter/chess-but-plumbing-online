@@ -1,0 +1,106 @@
+chess but plumbing
+==================
+
+A C99 client/server rewrite of Chess But Plumbing.
+
+A certain person wrote the original in roughly 30,000 lines of JavaScript.
+I'm trying to get that down to something I can read without making
+an evening of it. Apparently this involves writing more C.
+
+Clearly this has to stay small, understandable, and simple enough to bring
+to a small OS. Linux is the main build, with raylib for the client
+and POSIX sockets between the two programs. The Windows client uses
+raylib and Winsock. The server stays on Linux. See docs/BUILD for setup.
+
+You build machines, route resources through pipes, and try to keep
+your base in one piece (nothing changed from the original).
+This is still a WIP release candidate: Base Pack is playable,
+and there is plenty left to port. See docs/STATUS
+before wondering where the rest of the machines went.
+
+building
+========
+
+    make                build client and server
+    make client         build the raylib client
+    make server         build the server, without graphics dependencies
+
+Requirements:
+
+    clang               C99 compiler
+    make                POSIX make
+    raylib              client only; checked with 6.2.0
+    pkg-config          raylib build flags; pkgconf also works
+
+The Linux server uses POSIX libc. The client also uses libm and raylib.
+An optional Xlib backend is available with make client BACKEND=x11.
+
+Edit config.mk to change the build. docs/BUILD covers overrides,
+Windows cross-builds, and building just the server without installing raylib
+for the privilege of opening a socket.
+
+playing
+=======
+
+    ./client            open the main menu
+    ./client -l         start local two-player play
+
+For network play:
+
+    ./server 7777
+    ./client -n Ada 127.0.0.1 7777
+    ./client -n Bob 127.0.0.1 7777
+
+The menu also has public matchmaking and private rooms. The server binds
+to localhost by default; use -h with a bind address for LAN play.
+
+Normal and Godmode are two people sharing a screen. Bring a second alive breathing
+(preferably) human being; there is no computer opponent (I'm too lazy to write some AI).
+Four tutorials cover the basics, and docs/PLAY has the controls and
+the less obvious rules (all because some guy refuses to update the original docs).
+
+Please consult docs/PLAY for controls and information about the actual game. Otherwise,
+the built in tutorial should be pretty navigable and help get you up to speed on how
+the game should operate.
+
+source layout
+=============
+
+If you're going to change something, this should save a bit of digging:
+
+    config.mk           build choices and default flags
+    Makefile            independent client/server targets
+    src/
+      client.c          client startup and frame loop
+      session.c         matches, networking, and sequence playback
+      play.c            board input and shop selection
+      menu.c            menus, help, and options
+      view.c            board, pieces, and match panels
+      widgets.c         buttons, text wrapping, and text fields
+      chat.c            chat history, input, and scrolling
+      content.c         tutorial and piece descriptions
+      pieces.c          piece data, Base Pack, and placement rules
+      game.c            game actions and machine behavior
+      protocol.c        state and command encoding
+      server.c          rooms and authoritative actions
+      net.c             buffered POSIX/Winsock TCP transport
+      ui_raylib.c       raylib display, input, and generated sounds
+      ui_x11.c          fixed-size Xlib display and input
+      fx.c              visual effects
+      options.c         settings file
+      util.c, arg.h     small shared helpers and argument parsing
+    docs/
+      BUILD             building and cross-compiling
+      PLAY              controls and game quirks
+      SOURCE            ownership, state, and portability
+      PACKS             where new content fits
+      PROTOCOL          native TCP protocol, version 3
+      ASSETS            drawing, fonts, and sound
+      STATUS            implemented features and unfinished work
+
+The original game is at https://chessbutplumbing.pythonanywhere.com/.
+When the old documentation and the JavaScript disagree,
+try to read the JavaScript. Funnily enough, the linked docs are out of date.
+Yes, this occasionally means going back into those 30,000 lines.
+
+This client talks to the C server described in docs/PROTOCOL.

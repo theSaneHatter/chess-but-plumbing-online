@@ -1,0 +1,76 @@
+pieces and packs
+================
+
+Start in pieces.c when adding a machine. It is the shared catalogue
+for the rules and client: name, price, health, inventory space, pack
+membership mask, and traits. The shop walks this table and asks
+game_available() which pieces it can offer.
+
+Traits:
+
+    PIECE_SHOP          buyable within its pack
+    PIECE_SEQUENCE      has a sequence action
+    PIECE_PRODUCTION    uses the production placement-cost table
+    PIECE_RESTRICTED    uses the restricted placement pattern
+
+base_pack supplies the pack name, setup description, membership mask,
+starting inventory, and the five number-key shortcuts. Base Pack is the
+only selectable pack in this candidate. Normal and Godmode use the same
+five pieces. Godmode starts both players with 9999 scrap (and also pretty
+good for testing).
+
+adding a piece
+==============
+
+The following is to help anyone interested (and myself in the future) to
+extend the current game with more Packs from the original game.
+
+    1. Append its ID before NPIECES in game.h. Existing IDs stay put.
+    2. Add its designated entry in pieces.c, with the right traits and
+       pack membership. Set starting stock in the Pack if needed.
+    3. Implement behavior in game.c: step() for sequencing, activate()
+       for explicit activation. Keep validation inside game_apply().
+    4. Add an icon in view.c and a designated [PIECE_ID] description in
+       content.c. Those entries use IDs, so putting a description in the
+       wrong slot is one less thing to do at 2 am. Add effects in fx.c
+       only if the existing events cannot describe the action.
+    5. Update the wire version and docs/PROTOCOL when the roster or state
+       layout changes. Both endpoints must agree on the new stock size.
+
+Descriptions and tutorials stay in the client. Name, cost, health,
+and capacity come from the shared catalogue. One price edit should
+not need three more price edits elsewhere. I would like to leave
+that particular game in the JavaScript version.
+
+adding selectable packs
+=======================
+
+The previous stuff above is for adding regular pieces, however I haven't
+gotten to increasing the actual main game beyond Base Pack. Below is
+a general guide to add more packs into the current rewrite right now.
+
+Pack describes data compiled into the game. New packs can reuse the
+existing pieces and traits. For selectable packs, carry the choice in
+Game, validate it in protocol.c, and add it to setup and room negotiation.
+
+Keep the choice in each match. A global selected pack would make
+unrelated rooms share rules, which is quite a lot of influence to give
+one room. Put dependencies and unlock rules in the core when adding
+them, so local and network play agree.
+
+The original pack tree, research, and starting swaps still need porting.
+The catalogue gives us somewhere to put that work; the table existing
+does not mean the rest has written itself.
+
+bounds and compatibility
+========================
+
+The board is 8 x 8. Inventory has six physical slots, with smaller
+per-piece capacities. Event lists hold 32 records. New behavior must
+respect those bounds or change them deliberately at both endpoints.
+
+Adding an enum value can change the protocol even when the C struct
+looks unchanged: stock serializes NPIECES counts per player. Keep the
+existing numeric IDs and update the version for incompatible formats.
+See the STATE layout in docs/PROTOCOL. A client and server disagreeing
+about which number means chest will have a very strange match.

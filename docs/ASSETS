@@ -1,0 +1,42 @@
+art and sound
+=============
+
+There are no texture, music, or map files to install (still deciding, but
+likely won't be ever for the foreseeable future on this rewrite). Piece icons
+are rectangles, circles, and lines drawn in view.c. That is currently
+the entire art department (most of the assets were derived from the original
+game). fx.c draws item travel, shots, particles, and turn effects from the
+rules' event records.
+
+raylib uses its built-in font (personally I prefer them); Xlib gets fonts
+from the X server. If you replace a font, replace its measurement too.
+The caret needs to agree with the letters about where the end of a word is.
+
+Pipe arms extend to tile edges. Their stationary geometry uses filled
+rectangles so neighboring pipes meet. Rotation effects use lines until
+the piece settles. Keep the join width consistent when changing icons.
+
+generated effects
+=================
+
+ui_raylib.c generates seven short effects when audio opens: click,
+build, move, shot, hit, turn, and sale. Each uses a 22050 Hz, 16-bit,
+mono sample buffer and a simple envelope. The backend owns the loaded
+sounds and releases them on exit.
+
+If the audio device or sound loading fails, the game continues with
+audio unavailable. Volume affects sound playback. The Xlib adapter has
+no sound implementation.
+
+music later
+===========
+
+There is no soundtrack yet. For any track, start with ordinary
+data files and keep playback inside the audio backend. PCM WAV keeps
+the first port simple, though the files usually get large. Stream long tracks
+instead of loading a whole album just to buy a pipe.
+
+Give assets a defined location so launching from another directory
+still finds them. Add a small ui.h interface for track playback when
+music goes in. Keep raylib handles in the backend and use its audio
+loop; Game already has enough machinery to worry about.

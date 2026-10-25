@@ -1,0 +1,59 @@
+wip release
+===========
+
+Base Pack is the current target. The game is playable, and I still
+owe it a fair amount of the original machinery.
+
+The original JavaScript decides the rules. The design/API documents
+linked from it are out of date though (thanks to a certain somebody).
+
+playable
+========
+
+    local Normal and Godmode; four guided tutorials
+    public matchmaking, private rooms, usernames, room chat
+    victory, rematches, and fresh matches after player replacement
+    8 x 8 board, shared bases, terrain, stock, scrap, buying and placing
+    eight pipe shapes in four directions, blocked routing, item stacks
+    generators, chests, harvesting, base sales, auto-output
+    sequence queues, undo/clear, manual/automatic playback
+    activation, rotation reservations, repackaging, demolition
+    travel, build, rotation, shot, damage, and turn effects
+    shop Info, help, editable fields, options, display rollback
+    proportional chat scrolling and generated sound effects
+
+Normal and Godmode have the same Base Pack shop. Godmode starts both
+players with 9999 scrap. The other packs still need porting. Godmode does
+not magically finish the rewrite (wish it did though).
+
+still to port
+=============
+
+    optional pack dependencies, research/unlocks, starting swaps
+    combat-base income and the rest of the original shop roster
+    drills, smelters, production chains, projectiles, beam routing
+    composite/moving machines, board expansion, underground plumbing
+    remaining tutorials and late-game maps
+    persistent matches and restoring a departed seat
+    soundtrack playback
+
+The native server protocol is separate from the website API. Terrain
+uses a deterministic native generator, so its layout does not follow a
+browser Math.random stream. Art and effects use native primitives.
+
+limits
+======
+
+    HP / stored energy / stock per type    255
+    scrap                                 9999
+    queued sequence steps                 64
+    events per action                     32
+    retained chat messages                24
+    username / chat text                  24 / 160 printable ASCII bytes
+
+Linux is the main build. The Windows cross-target builds the raylib client.
+The server stays on Linux. Wine checks cover local play, connecting to the
+Linux server, chat, turn confirmation, drawing, and resizing. Input,
+fullscreen, audio, and compositor behavior still need checking on Windows.
+The core is portable C99. Another OS still needs display and transport
+adapters. Getting it to compile is a good start.

@@ -1,0 +1,148 @@
+native tcp protocol (version 3)
+===============================
+
+This is what the C client and server say to each other over plain TCP.
+If you're writing another client, start here. The website uses its own
+HTTP API which I decided to not follow. Room codes pick a room; accounts
+and saved sessions are absent.
+
+Messages use ASCII and end in LF. CRLF is accepted. A read can contain
+half a command or several commands, so keep input buffered until LF.
+TCP is not going to arrange the lines for us. NUL bytes and oversized
+input close the connection.
+Each peer has 8192 input bytes and 32768 queued output bytes. Commands
+fit in 511 bytes excluding LF; state lines fit in 4095. A full server
+output queue drops the slow client.
+
+The server has 32 connection slots and 16 rooms. It binds to localhost
+by default. Use ./server -h 0.0.0.0 7777 for an IPv4 LAN listener.
+There's no crazy real reason for this limit other than the game would
+never realistically ever hit more than 4 people simultaneously
+(let's be honest).
+
+joining
+=======
+
+Server greeting:
+
+    HELLO 3
+
+Client chooses one request:
+
+    JOIN AUTO 0 hexname
+    JOIN CREATE 0 hexname
+    JOIN ROOM code hexname
+
+AUTO joins or creates a public room. CREATE creates a private room.
+ROOM joins a private room by code. Public matchmaking skips private
+rooms. Names contain 1..24 printable ASCII bytes, encoded as lowercase
+hexadecimal. Ada is 416461. A lone '-' represents an empty name in server
+messages; clients must supply a nonempty name when joining.
+
+The server assigns a seat:
+
+    WELCOME 3 code player
+    PLAYERS hexname1 hexname2
+    WAIT
+    STATE ...
+
+player is 1 or 2. When both seats fill, both players receive PLAYERS,
+READY, and a fresh STATE. The waiting snapshot can have different
+terrain because the match is seeded again when the second seat fills.
+
+A departure sends LEFT, WAIT, and PLAYERS to the survivor. Moves are
+rejected while waiting. A replacement starts a fresh match; the room
+code does not restore the departed player's game.
+
+commands
+========
+
+    PLACE x y type direction variant
+    BUY type
+    ROTATE x y
+    VARIANT x y variant
+    OUTPUT x y output
+    REPACK x y
+    DELETE x y
+    STEP x y
+    FIRE x y
+    SELL x y inventory_index
+    END
+    RESET
+    CHAT hextext
+    QUIT
+
+Coordinates are zero based: A8 = (0, 0), H1 = (7, 7).
+Directions are 0=north, 1=east, 2=south, 3=west. Pipe variants are
+0..7; other pieces use 0. OUTPUT is 0=off or direction+1. SELL uses
+a zero-based index into the base's shared inventory.
+
+STEP runs one machine. FIRE activates it. END does not run machines.
+REPACK toggles return to inventory at turn change. RESET requires a
+winner and starts a match with the same flags and current terrain seed.
+CHAT accepts 1..160 printable ASCII bytes encoded as hex. QUIT closes
+the connection.
+
+The connection supplies the actor. A successful action sends OK to that
+client, then STATE to both players. A rejected action sends ERR followed
+by an explanation and leaves the match unchanged. Chat is echoed only
+to the room as CHAT player hextext, without OK or STATE.
+
+state
+=====
+
+    STATE 3 revision round active winner flags seed scrap1 scrap2 rotations1 rotations2 stock board events
+
+There are 15 space-separated fields. winner is 0 while playing, then
+1 or 2. Game flags bit 0 enables Godmode. Online rooms use flags 0.
+Revision advances for each accepted action, including RESET. Client
+effects use it to avoid replaying an unchanged snapshot.
+
+stock is 20 bytes, written as 40 hex characters: 10 piece counts for
+player 1, then 10 for player 2. Piece IDs:
+
+     0  Empty               5  Harvester
+     1  Base                6  Chipper
+     2  Pipe                7  Tree
+     3  Generator           8  Rock
+     4  Chest               9  Gold deposit
+
+board contains 64 cells in row order, A8 through H1. Each cell has
+17 bytes written as 34 hex characters; the board field is 2176 chars.
+
+    Offset   Field
+     0       piece ID
+     1       owner: 0=none, 1 or 2
+     2       direction: 0..3
+     3       HP
+     4       item count, limited by the piece's capacity
+     5       stored energy
+     6       sequenced: 0 or 1
+     7       pipe variant: 0..7
+     8       auto-output: 0=off, 1..4=direction+1
+     9       flags: 1=damaged, 2=repackaging, 4=rotation reserved
+    10       remaining natural resources: 0..4
+    11..16   six item slots; unused slots zero
+
+Items: 0=empty, 1=energy, 2=wood, 3=stone, 4=gold.
+Base halves mirror HP and inventory. Player 1's
+canonical base cell is 60, paired with 59; player 2's is 3, paired with 4.
+
+events is - or up to 32 five-byte records, written as hex:
+
+    kind from_cell to_cell item_or_type amount
+
+Kinds 0..9: build, pulse, item transfer, shot, hit, destruction, turn,
+sale, repackaging, rotation. Shots carry the firing player in the
+payload; turn events carry the incoming player. Events animate a state
+that has already been committed. They do not apply actions again.
+
+(lack of backwards) compatibility
+=================================
+
+Encoding is explicit; C padding, pointers, and machine byte order are
+absent. A new piece ID changes the stock field's length. New fields,
+IDs, or incompatible behavior need a version update on both endpoints.
+Version markers are in protocol.c, server.c, and session.c.
+Rebuild the client and server together so the versions agree or else
+you're gonna have a bad time.

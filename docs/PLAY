@@ -1,0 +1,108 @@
+playing
+=======
+
+These are some tips and info for new players.
+
+Normal and Godmode use two players sharing one screen. Multiplayer uses
+two clients and one server. Start with a tutorial if the pipes look like
+a very expensive way to move one piece of wood.
+
+Godmode uses the same Base Pack shop, with 9999 scrap for each player.
+
+Each player starts with three pipes and one generator. Buy pieces in
+Shop, then place them from Inventory. Buying and placing have separate
+costs, so leave enough scrap to actually put your purchase somewhere.
+Player 1 starts with 40 scrap, player 2 with 20; the incoming player
+receives 30 scrap each turn.
+
+Generators make energy. Pipes move one item when sequenced and retain
+it when blocked. Harvesters store energy, spend it to harvest, and can
+output the result automatically. Route resources to either half of your
+base and click an item in Scan to sell it.
+
+Sequencing and firing are separate actions. Queue machines in order,
+run the sequence, then activate weapons using stored energy.
+End turn does not run unused machines.
+
+controls
+========
+
+    1 / 2 / 3 / 4 / 5   pipe / generator / chest / harvester / chipper
+    C / S / I           inventory / shop / scan
+    H                   information for the selected shop or board piece
+    R / T               rotate preview / change pipe shape
+    Z, then click       queue machines in execution order
+    Enter in Sequence   run the queue
+    Click / Space       advance playback
+    A during playback   toggle automatic playback
+    U / K               undo last queued step / clear queue
+    F, then click       activate a chipper
+    A, then click       rotate a placed piece
+    O                   cycle a selected generator/harvester's output
+    X, then click       open removal controls
+    R in Remove         toggle repackaging at the next turn change
+    Enter in Shop       buy the selected piece
+    Enter otherwise     end turn
+    Q / right click     return to inspection
+    M / Escape          match menu; Escape first cancels a tool or Info
+    Semicolon           open chat
+    N after a win       rematch
+    F11                 fullscreen, on the raylib backend
+
+The buttons do the same things. Shop Info lets you read the description,
+health, inventory space, price, and owned count before spending anything.
+You are allowed to find out what the machine does before buying it.
+
+Chat fills its message area before scrolling. Use the wheel or Up/Down;
+click the scrollbar track to jump. New messages return to the bottom.
+Escape or semicolon closes chat. History holds the latest 24 messages.
+
+quirks
+======
+
+These are mostly due to my unique choices in how I decided to structure
+the new rewrite.
+
+Both halves of a base share five HP and one five-slot inventory.
+Two distinct pieces may be rotated or reconfigured per turn; further
+changes to either reserved piece are free that turn.
+
+An empty pipe checks its input sides east, south, west, then north.
+Inventories work as stacks, so it takes the last item stored. Its shape
+and direction still decide which sides count as inputs.
+
+Damaged pieces cannot be repackaged. Repackaging discards
+stored contents and returns the piece at turn change. Demolition has
+no refund. Chipper beams stop at the first piece, including allies.
+Please account for your own plumbing when pointing the chipper.
+
+Once you finish a tutorial task, the sidebar says Tutorial complete.
+You can keep using the board and reading the tips until you choose
+Finish tutorial. Take your time; the pipes can wait. Click the tip bar
+to advance the instructions manually.
+
+options and text
+================
+
+Options live in the main menu and match menu. You get 12 seconds to
+keep a display change before it reverts. If you pick an unreadable size,
+wait for the rollback. F11 changes fullscreen for the current session.
+VSync can cap the selected frame rate.
+
+Apply or Keep saves settings to:
+
+    $XDG_CONFIG_HOME/chess-but-plumbing.conf     when set
+    $HOME/.chess-but-plumbing.conf              otherwise
+
+Windows uses %LOCALAPPDATA%/chess-but-plumbing.conf by default.
+
+Use ./client -c path for another file. The parent directory must exist.
+A failed save leaves the current session's settings active.
+
+Change Username saves your name in this file and loads it next time.
+The username line uses hexadecimal, like the protocol, so spaces survive.
+The -n option takes priority over the saved name. Display defaults leave
+your name alone.
+
+Text is printable ASCII. Click to place the caret; Left/Right, Home/End,
+Backspace, and Delete work in fields. Tab changes multiplayer fields.

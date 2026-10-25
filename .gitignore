@@ -1,2 +1,5 @@
-__pycache__/
-*.pyc
+/client
+/server
+/client.exe
+/src/*.o
+/src/*.wo

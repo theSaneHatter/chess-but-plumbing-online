@@ -1,0 +1,138 @@
+source layout
+=============
+
+src/ is flat, and files are split by what they look after. I'd like to
+find the shop without opening half the game. The Makefile lists each
+object explicitly. All the source is here to read.
+
+rules and data
+==============
+    game.h              cells, items, actions, events, and match state
+    game.c              setup, turn changes, routing, harvesting, combat
+    pieces.h, pieces.c  piece properties, traits, Base Pack, shop rules
+    protocol.h, .c      action text and complete state snapshots
+
+game_apply() tries an action on a copy and commits it on success.
+Rejection leaves the caller's Game alone. Accepted actions clear the
+previous event list and advance the revision. Keep this behavior when
+adding rules. Buying half a machine would be a fairly annoying feature.
+
+The core uses fixed arrays and C99 types. It has no graphics or socket
+types. protocol.c writes each field explicitly. It never sends a C
+struct's memory layout over the wire.
+
+client
+======
+    client.c            startup, command-line arguments, frame loop
+    app.h               internal shared state, layout, client declarations
+    session.c           local matches, server messages, queues, timing
+    play.c              game input, shop selection, modal input routing
+    menu.c              menu actions, help, options, display confirmation
+    view.c              board drawing, piece icons, inspector, shop Info
+    widgets.c           text measurement/wrapping, buttons, editable fields
+    chat.c              bounded history, message layout, scroll position
+    content.h, .c       tutorial names/tips and piece descriptions
+    fx.h, fx.c          temporary motion and particle state
+    options.h, .c       settings defaults and file persistence
+
+Yes, AppState is shared between the client files through app.h. There is
+one window and one active client session, and this keeps the setup
+small. client.c owns it. Keep functions static when only one file
+needs them, and put new game rules in game.c.
+
+Each frame runs network(), update(), input(), then draw(). Online actions
+wait for OK and the server's STATE before advancing playback. Effects
+consume accepted events once per revision. They do not change Game.
+
+To follow a move, start at submit() in session.c. Local play calls
+game_apply() there; online play sends the action through protocol.c
+and server.c first. accepted() takes the resulting state and feeds its
+events to fx.c. If the harvester eats the wrong thing, start in game.c.
+If it eats the right thing but looks drunk doing it, try view.c or fx.c.
+
+Chat and shop Info get input before the board, and stop automatic
+sequence advancement while open. Keep their input isolated. Closing
+a description is a fairly stupid way to accidentally buy a chipper.
+
+AppState keeps three Options copies: options is live, draft belongs to the
+menu, and previous is the escape route for an unconfirmed display change.
+Cancel discards the draft. Applying a display change starts the 12-second
+confirmation timer; both Escape and expiry restore previous. Defaults
+keeps the username, because picking a window size is enough of an
+identity crisis already.
+
+options_load() also reads into a copy. One bad line rejects the file,
+including any valid lines before it. options_save() finishes a temporary
+file before replacing the saved one. A failed save leaves the live
+settings in use and tells the player; check the notice before blaming
+the parser for forgetting your name.
+
+display
+=======
+
+ui.h is the adapter boundary. ui_raylib.c and ui_x11.c implement it.
+Buttons and text fields call the adapter's text measurement function.
+Their caret positions and wrapping must use the same font as drawing.
+
+The logical layout is 1040 x 760. The raylib adapter draws into a
+framebuffer-sized surface, scales the view with a camera, and maps
+mouse input through the inverse transform. It keeps the view centered
+with its proportions intact. The final texture uses point filtering.
+Menu backgrounds fill the window even at odd aspect ratios. The buttons
+keep their centered layout, so picking a strange window size is allowed.
+
+The Xlib adapter draws directly into a fixed-size pixmap (meaning it
+looks ugly and blurry). Backend capability flags control which options
+the menu offers.
+
+server and transport
+====================
+
+server.c owns the client slots, rooms, matchmaking, and action authority.
+The connection determines the acting player. It calls the same rules as
+local play and broadcasts the resulting snapshot.
+
+net.c owns nonblocking POSIX/Winsock sockets and bounded I/O buffers.
+Short writes retain their unsent bytes. A line can arrive in several
+reads, or several lines in one read. No thread is needed for either loop.
+
+Socket keeps native socket handles out of the game and client files.
+net_poll() waits for one connection, for reads or writes. Readiness also
+covers disconnects and errors, which the next read/write handles.
+net.c translates retryable errors. Only the adapter sees Winsock headers.
+The Linux server keeps its POSIX poll loop.
+
+porting
+=======
+
+If you're bringing this to another OS (probably no one other than me),
+start with game.c and pieces.c. Implement ui.h using that system's
+display, input, and audio facilities. Adapt the transport inside net.c.
+The Xlib backend also has POSIX clock and sleep calls to replace. The
+current format assumes eight-bit bytes and unsigned integers of
+at least 32 bits.
+
+The application code uses no heap allocation (meaning it's pretty sigma).
+The graphics libraries can allocate internally. If your backend has no
+audio, report it as unavailable and leave ui_sound() empty. You can still
+play with pipes in silence (though a bit boring lol).
+
+things to remember
+==================
+
+Coordinates start at A8 = (0, 0), with y increasing downward. Player 1's
+canonical base cell is 60, paired with 59. Player 2's is 3, paired with 4.
+game_anchor() maps either half to that shared inventory.
+
+Pipes take the newest stored item first. Empty pipes check their input
+sides east, south, west, then north. Keep that order when changing the
+routing code; two full chests can otherwise produce a different result.
+The caller chooses sequence order. End turn does not run leftover machines.
+
+Cell flags and Game flags are different namespaces. Game bit 0 means
+Godmode. Cell bit 0 means damaged. Mixing them up is a rather
+disappointing way to discover Godmode (talking from experience).
+
+The current byte-sized limits are intentional: HP, energy, and stock cap
+at 255. Scrap caps at 9999. Increasing a limit can also change the codec.
+Read docs/PROTOCOL before changing the structs.
