@@ -2647,6 +2647,12 @@ var piece = function(x, y, type, variant, direction, player, level) {
           } else {
             p2.scrap += 20;
           }
+        } else if (item == "charcoal") {
+          if (this.player == 1) {
+            p1.scrap += 14;
+          } else {
+            p2.scrap += 14;
+          }
         }
 		if (item) {
 			this.limbo = item;
@@ -6289,8 +6295,8 @@ var piece = function(x, y, type, variant, direction, player, level) {
     this.isAutoOut = false;
     this.autoOutConfig = "right";
 
-    this.hasExpansionUpdate = true;
-    this.expansionUpdate = function() {
+    this.hasMovementUpdate = true;
+    this.movementUpdate = function() {
       this.origins = [this];
       this.targets = [{x: this.x, y: this.y - 1}, {x: this.x, y: this.y + 1}, {x: this.x - 1, y: this.y}, {x: this.x + 1, y: this.y}, {x: this.x + 1, y: this.y - 1}, {x: this.x + 1, y: this.y + 1}, {x: this.x - 1, y: this.y + 1}, {x: this.x - 1, y: this.y - 1}];
     };
@@ -6851,7 +6857,7 @@ var piece = function(x, y, type, variant, direction, player, level) {
 	  }
 	  this.routeLimit = 6;
 	  
-	  this.expansionUpdate = function() {
+	  this.movementUpdate = function() {
 		  if (this.direction == "up" || this.direction == "down") {
 		  	this.origins = [{x: this.x, y: this.y}, {x: this.x, y: this.y - 1}, {x: this.x, y: this.y + 1}, {x: this.x - 2, y: this.y}, {x: this.x + 2, y: this.y}];
 	        this.targets = [{x: this.x, y: this.y}, {x: this.x, y: this.y - 1}, {x: this.x, y: this.y + 1}, {x: this.x - 2, y: this.y}, {x: this.x + 2, y: this.y},
@@ -7123,7 +7129,42 @@ var piece = function(x, y, type, variant, direction, player, level) {
 		this.hasDamageModifier = true;
 		this.modifyDamage = function(dmg) {
 			return(dmg);
-		}
+		};
+		
+		var originalPos = {x: this.x, y: this.y};
+		
+		this.hasMovementUpdate = true;
+		this.movementUpdate = function() {
+			if (this.direction == "up") {
+				var t1 = accessPoint(originalPos.x, originalPos.y - 1);
+				var t2 = accessPoint(originalPos.x, originalPos.y + 1);
+			} else if (this.direction == "down") {
+				var t1 = accessPoint(originalPos.x, originalPos.y - 1);
+				var t2 = accessPoint(originalPos.x, thoriginalPosis.y + 1);
+			} else if (this.direction == "left") {
+				var t1 = accessPoint(originalPos.x - 1, originalPos.y);
+				var t2 = accessPoint(originalPos.x + 1, originalPos.y);
+			} else {
+				var t1 = accessPoint(originalPos.x - 1, originalPos.y);
+				var t2 = accessPoint(originalPos.x + 1, originalPos.y);
+			}
+			
+			if (t1) {
+				if (t1.hasDamageModifier) {
+					t1.hasDamageModifier = false;
+					t1.relevantConverter = 0;
+				}
+			}
+			
+			if (t2) {
+				if (t2.hasDamageModifier) {
+					t2.hasDamageModifier = false;
+					t2.relevantConverter = 0;
+				}
+			}
+			
+			originalPos = {x: this.x, y: this.y};
+		};
 		
 		this.hasSpecialRot = true;
 	    this.specialRot = function() {
@@ -7143,6 +7184,8 @@ var piece = function(x, y, type, variant, direction, player, level) {
 				o2.hasDamageModifier = false;
 			}
 	    };
+		
+		
 		
 		this.exploding = false;
 		this.die = function() {
@@ -7181,9 +7224,9 @@ var piece = function(x, y, type, variant, direction, player, level) {
 				}
 				
 				if (t2) {
-					if (t1.hasDamageModifier) {
-						t1.hasDamageModifier = false;
-						t1.relevantConverter = 0;
+					if (t2.hasDamageModifier) {
+						t2.hasDamageModifier = false;
+						t2.relevantConverter = 0;
 					}
 				}
 				
@@ -7457,6 +7500,8 @@ var piece = function(x, y, type, variant, direction, player, level) {
 						t2.relevantConverter = 0;
 					}
 				}
+			} else if (!this.isActive) {
+				this.isActive = true;
 			}
 		};
 		
@@ -7757,8 +7802,8 @@ var piece = function(x, y, type, variant, direction, player, level) {
 			this.targets = [{x: this.x, y: this.y - 1}, {x: this.x - 1, y: this.y - 1}, {x: this.x - 1, y: this.y}, {x: this.x - 1, y: this.y + 1}, {x: this.x, y: this.y + 1}, {x: this.x, y: this.y}];
 		}
 		
-		this.hasExpansionUpdate = true;
-	    this.expansionUpdate = function() {
+		this.hasMovementUpdate = true;
+	    this.movementUpdate = function() {
 			if (this.direction == "up") {
 				this.origins = [{x: this.x - 1, y: this.y}, {x: this.x - 1, y: this.y - 1}, {x: this.x - 2, y: this.y - 1}, {x: this.x - 2, y: this.y}, {x: this.x - 2, y: this.y + 1}, {x: this.x - 1, y: this.y + 1}, {x: this.x, y: this.y}];
 				this.targets = [{x: this.x - 1, y: this.y}, {x: this.x - 1, y: this.y + 1}, {x: this.x, y: this.y + 1}, {x: this.x + 1, y: this.y + 1}, {x: this.x + 1, y: this.y}, {x: this.x, y: this.y}];
@@ -7980,8 +8025,8 @@ var piece = function(x, y, type, variant, direction, player, level) {
 			this.targets = [{x: this.x - 1, y: this.y}, {x: this.x - 1, y: this.y - 1}, {x: this.x, y: this.y - 1}, {x: this.x + 1, y: this.y - 1}, {x: this.x + 1, y: this.y}, {x: this.x, y: this.y - 1}];
 		}
 		
-		this.hasExpansionUpdate = true;
-	    this.expansionUpdate = function() {
+		this.hasMovementUpdate = true;
+	    this.movementUpdate = function() {
 			this.origins = [{x: this.x, y: this.y}];
 			if (this.direction == "up") {
 				this.targets = [{x: this.x, y: this.y - 1}, {x: this.x - 1, y: this.y - 1}, {x: this.x - 1, y: this.y}, {x: this.x - 1, y: this.y + 1}, {x: this.x, y: this.y + 1}, {x: this.x - 1, y: this.y}];
@@ -8385,6 +8430,10 @@ var piece = function(x, y, type, variant, direction, player, level) {
 	    this.targets = [];
 	    this.routeLimit = 2;
 		
+		this.flashValues = function() {
+			this.updateRouting();
+		};
+		
 		this.updateRouting = function() {
 			this.origins = [];
 			this.targets = [];
@@ -8405,6 +8454,11 @@ var piece = function(x, y, type, variant, direction, player, level) {
 		};
 		
 		this.updateRouting();
+		
+		this.hasMovementUpdate = true;
+		this.movementUpdate = function() {
+			this.updateRouting();
+		}
 		
 		this.draw = function(x, y) {
 			x += 12.5;
@@ -9069,6 +9123,7 @@ var drawSequence = function() {
 var endTurn = function() {
   itemSelected = 1;
   rotPieces = [];
+	
   if (activePlayer == 1) {
     activePlayer = 2;
     p2.scrap += 30;
@@ -9080,6 +9135,15 @@ var endTurn = function() {
       p2.rotationsLeft = 2;
     }
   } else {
+	  gameTimer.timePerRound += gameTimer.timeChangePerRound;
+
+	if (gameTimer.timePerRound < gameTimer.minTime) {
+		gameTimer.timePerRound = gameTimer.minTime;
+	}
+	
+	if (gameTimer.timePerRound < gameTimer.maxTime) {
+		gameTimer.timePerRound = gameTimer.maxTime;
+	}
     activePlayer = 1;
     p1.scrap += 30;
     turn ++;
@@ -9139,11 +9203,27 @@ var endTurn = function() {
           p2.abilities.push("demolish");
         }
       }
-  
+  		
   	  if (turn == 1 && activePlayer == 2 && gameSettings.hasStartingOptions) {
 	  	isPicking = true;
 	  }
 	  
+	  if (gameTimer.carriesOver) {
+		  if (activePlayer == 1) {
+			if (gameTimer.currentTime > 0) {
+				gameTimer.p1SavedTime = gameTimer.currentTime;
+			}
+		  	gameTimer.currentTime = gameTimer.timePerRound + gameTimer.p2SavedTime;
+		  } else {
+		  	if (gameTimer.currentTime > 0) {
+				gameTimer.p2SavedTime = gameTimer.currentTime;
+			}
+		  	gameTimer.currentTime = gameTimer.timePerRound + gameTimer.p1SavedTime;
+		  }
+			
+		} else {
+  			gameTimer.currentTime = gameTimer.timePerRound;
+  		}
       if (activePlayer == 1) {
         var p = p1;
       } else {
@@ -9240,6 +9320,7 @@ var endTurn = function() {
       }
       eotSequence = [];
       currentSequence = [];
+	  target = 0;
       mode = "none";
       for(var i = 0; i < platforms.length; i++) {
         for(var j = 0; j < platforms[i].grid.length; j++) {
@@ -15202,18 +15283,6 @@ var rotation = function() {
       }
       
       ctx.strokeRect(360 * sf, 405 * sf, 40 * sf, 40 * sf);
-
-
-
-
-
-
-
-
-
-
-
-
       
     } else if (rl > 0) {
       ctx.font = (16 * sf) + "px Courier New";
@@ -15546,6 +15615,10 @@ var moving = function() {
 								
 								var originalpos = {x: pieceMoving.x, y: pieceMoving.y};
 								
+								if (isMultiplayer) {
+									send_action("movePiece", {piecePos: originalpos, newPos: {x: fx, y: fy}});
+								}
+								
 								pieceMoving.x = p.x + p.platform.x;
 								pieceMoving.y = p.y + p.platform.y;
 								pieceMoving.drawOffset = {x: 0, y: 0};
@@ -15555,10 +15628,17 @@ var moving = function() {
 								
 								p.platform.grid[p.x - 1][p.y - 1] = pieceMoving;
 								
+								if (pieceMoving.hasMovementUpdate) {
+									pieceMoving.movementUpdate();
+								}
+								
 								var p = getCoordsOnPlatform(originalpos.x, originalpos.y);
 								p.platform.grid[p.x - 1][p.y - 1] = 0;
 								
+								
+								
 								break;
+								
 							}
 						}
 					}
@@ -15879,28 +15959,27 @@ var pieceStats = [
 			descriptionSymbols: []
 		}
 	}, {type: "smelter", 
-		stats: [{name: "health", value: 5}, {name: "inventory space", value: "2-6"}, {name: "cost", value: 60}], hasEot: true, eotDescription: "Once per turn, pull all items from input tiles to info tile. Smelt all gold items in info tile into alloys. Give all alloys to smokestack tile.",
+		stats: [{name: "health", value: 5}, {name: "inventory space", value: "2-6"}, {name: "cost", value: 60}], hasEot: true, eotDescription: "Once per turn, pull all items from input tiles to info tile. Attempt all recipes: 1 gold -> 1 alloy, 1 wood -> 1 charcoal, 2 sand -> 1 glass. Give first 2 successful recipes to smokestack tile, leave the rest inside of info tile.",
 		board: {w: 4, h: 4, pieces: [{x: 2, y: 2, type: "smelter output", variant: 1, direction: "down"}, {x: 3, y: 2, type: "smelter input", variant: 1, direction: "left"}, {x: 3, y: 3, type: "smelter info", variant: 1, direction: "up"}, {x: 2, y: 3, type: "smelter input", variant: 1, direction: "right"}], symbols: [{x: 3, y: 3, type: "triangle", size: 16, other: {"a":-1.5707963267948966}}, {x: 3, y: 2, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 3, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 2, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}], description: [
 			" = input tile",
 			" = info tile",
 			" = smokestack tile",
 			"Sequence:",
 			"Move all items from    to",
-			"    .",
-			"Smelt all gold inside    ",
-			"into alloys.",
-			"Move all alloys from    to",
-			"   ."],
+			"    . Attempt recipes in ",
+			"order: 1 gold -> 1 alloy, 1",
+			"wood -> 1 charcoal, 2 sand ",
+			"-> 1 glass. First 2",
+			"successful recipes moved to",
+			"    ."],
 			descriptionSymbols: [
 			{x: 200, y: 150, type: "circle", size: 20},
 			{x: 200, y: 168, type: "triangle", size: 20},
 			{x: 200, y: 186, type: "diamond", size: 20},
 			{x: 387, y: 223, type: "circle", size: 20},
 			{x: 227, y: 240, type: "triangle", size: 20},
-			{x: 406, y: 258, type: "triangle", size: 20},
 			{x: 200, y: 150, type: "circle", size: 20},
-			{x: 395, y: 293, type: "triangle", size: 20},
-			{x: 223, y: 311, type: "diamond", size: 20},]
+			{x: 228, y: 330, type: "diamond", size: 20},]
 		}
 	}, {type: "jumper", 
 		stats: [{name: "health", value: 1}, {name: "inventory space", value: "1"}, {name: "cost", value: 15}], hasEot: true, eotDescription: "Give the piece 2 tiles in front of me the item inside my inventory. This can be done an unlimited number of times per turn.",
@@ -15976,7 +16055,7 @@ var pieceStats = [
 			{x: 175, y: 150, type: "circle", size: 20}]
 		}
 	}, {type: "passive healer", 
-		stats: [{name: "health", value: 2}, {name: "cost", value: 30}], hasEot: true, eotDescription: "Increase this piece's count by 1 (starts at 1).", hasAction: true, actionDescription: "If count is 2 or more, set count to 0. Heal all adjacent and diagonal pieces by 1.",
+		stats: [{name: "health", value: 2}, {name: "cost", value: 60}], hasEot: true, eotDescription: "Increase this piece's count by 1 (starts at 1).", hasAction: true, actionDescription: "If count is 2 or more, set count to 0. Heal all adjacent and diagonal pieces by 1.",
 		board: {w: 5, h: 5, pieces: [{x: 3, y: 3, type: "passive healer", variant: 1, direction: "up"}], symbols: [{x: 2, y: 2, type: "diamond", size: 16, other: {"a":0}}, {x: 3, y: 2, type: "diamond", size: 16, other: {"a":0}}, {x: 4, y: 2, type: "diamond", size: 16, other: {"a":0}}, {x: 4, y: 3, type: "diamond", size: 16, other: {"a":0}}, {x: 4, y: 4, type: "diamond", size: 16, other: {"a":0}}, {x: 3, y: 4, type: "diamond", size: 16, other: {"a":0}}, {x: 2, y: 4, type: "diamond", size: 16, other: {"a":0}}, {x: 2, y: 3, type: "diamond", size: 16, other: {"a":0}}], description: [
 			" = heal targets.",
 			"Count starts at 1.",
@@ -16004,16 +16083,16 @@ var pieceStats = [
 			{x: 276, y: 239, type: "diamond", size: 20}]
 		}
 	}, {type: "polluter", 
-		stats: [{name: "health", value: 4}, {name: "inventory space", value: "4, 4"}, {name: "cost", value: 40}], hasEot: true, eotDescription: "Input: If at least 2 wood inside this, consume it to give smokestack 4 energy. Smokestack: Route items inside my inventory to adjacent & diagonal pieces. Can do this multiple times per turn, but 4 total movements max.",
+		stats: [{name: "health", value: 4}, {name: "inventory space", value: "4, 4"}, {name: "cost", value: 40}], hasEot: true, eotDescription: "Input: If at least 2 wood inside this, consume it to give smokestack 4 energy. Otherwise, if at least 1 charcoal inside this, consume it to give smokestack 3 energy. Smokestack: Route items inside my inventory to adjacent & diagonal pieces. Can do this multiple times per turn, but 4 total movements max.",
 		board: {w: 5, h: 6, pieces: [{x: 3, y: 4, type: "polluter input", variant: 1, direction: "up"}, {x: 3, y: 3, type: "polluter stack", variant: 1, direction: "down"}], symbols: [{x: 2, y: 2, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}, {x: 3, y: 2, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}, {x: 4, y: 2, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}, {x: 4, y: 3, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}, {x: 4, y: 4, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 3, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 4, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}, {x: 3, y: 3, type: "triangle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2.8, y: 3.78, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 3.2, y: 4.22, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}], description: [
 			" = Input",
 			" = Smokestack",
 			" = Routing targets",
 			"Sequence (   ): ",
-			"If 2 or more wood in   ",
-			"inventory, consume 2 and ",
-			"fill    inventory with",
-			"energy.",
+			"Use 2 wood to fill    ",
+			"inventory with energy, or",
+			"use 1 charcoal to give    ",
+			"    3 energy.",
 			"Sequence (   ): ",
 			"If routing configured, do",
 			"routing (   ->   )(4 max ",
@@ -16023,7 +16102,8 @@ var pieceStats = [
 			{x: 225, y: 168, type: "triangle", size: 20},
 			{x: 225, y: 186, type: "diamond", size: 20},
 			{x: 331, y: 204, type: "circle", size: 20},
-			{x: 285, y: 258, type: "triangle", size: 20},
+			{x: 402, y: 222, type: "triangle", size: 20},
+			{x: 251, y: 277, type: "triangle", size: 20},
 			{x: 331, y: 295, type: "triangle", size: 20},
 			{x: 323, y: 330, type: "triangle", size: 20},
 			{x: 366, y: 330, type: "diamond", size: 20}]
@@ -16118,15 +16198,18 @@ var pieceStats = [
 			{x: 419, y: 205, type: "triangle", size: 20}]
 		}
 	}, {type: "appraiser", 
-		stats: [{name: "health", value: "2"}, {name: "inventory space", value: "1"}, {name: "cost", value: 35}], hasEot: true, eotDescription: "If there is an item inside of this, gain scrap depending on its value (energy: 0, wood: 10, stone: 12, gold: 17, alloy: 25).",
+		stats: [{name: "health", value: "2"}, {name: "inventory space", value: "1"}, {name: "cost", value: 35}], hasEot: true, eotDescription: "If there is an item inside of this, gain scrap depending on its value (energy: 0, sand: 8, wood: 10, stone: 12, charcoal: 14, gold: 17, glass: 20, alloy: 25).",
 		board: {w: 3, h: 3, pieces: [{x: 2, y: 2, type: "appraiser", variant: 1, direction: "up"}], symbols: [], description: [
 			"Sequence: ",
 			"Gain scrap depending on the ",
 			"item inside this:",
 			"energy: 0,",
+			"sand: 8.",
 			"wood: 10,",
 			"stone: 12,",
+			"charcoal: 14.",
 			"gold: 17,",
+			"glass: 20.",
 			"alloy: 25."],
 			descriptionSymbols: []
 		}
@@ -16162,9 +16245,89 @@ var pieceStats = [
 			{x: 294, y: 240, type: "circle", size: 20},
 			{x: 345, y: 241, type: "triangle", size: 20},]
 		}
+	}, {type: "director", 
+		stats: [{name: "health", value: "2"}, {name: "inventory space", value: "2"}, {name: "cost", value: 24}],
+		hasEot: true, eotDescription: "Route items. Can route up to 2 items per turn. See visual guide for routing locations.",
+		board: {w: 5, h: 3, pieces: [{x: 3, y: 2, type: "director", variant: 1, direction: "right"}], symbols: [{x: 2.8, y: 1.8, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2.76, y: 0.76, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 3.8, y: 0.76, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 3.8, y: 1.8, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 4.8, y: 1.8, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 3.8, y: 2.8, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 1.8, y: 2.8, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 0.8, y: 1.8, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 1.8, y: 0.76, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 1.8, y: 1.76, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2.8, y: 2.8, type: "circle", size: 16, other: {"a":-1.5707963267948966}}], description: [
+			" = routing inputs/outputs",
+			"Sequence: ",
+			"Route items. Can route",
+			"up to 2 items per turn",
+			"(between    tiles)."],
+			descriptionSymbols: [
+			{x: 225, y: 150, type: "circle", size: 20},
+			{x: 319, y: 222, type: "circle", size: 20}]
+		}
+	}, {type: "pillar", 
+		stats: [{name: "health", value: "4"}, {name: "cost", value: 65}],
+		basicInfo: ["Moves pieces in its vicinity. Can", "move your pieces infinitely. Cannot", "move bases or pillars. Can move", "one resource or one opponent's piece", "per turn. To use, click on this", "piece, then drag any piece in range", "to any other location in range."],
+		board: {w: 5, h: 5, pieces: [{x: 3, y: 3, type: "pillar", variant: 1, direction: "up"}], symbols: [{x: 2, y: 1, type: "triangle", size: 20, other: {"a":0}}, {x: 2, y: 2, type: "triangle", size: 20, other: {"a":0}}, {x: 3, y: 2, type: "triangle", size: 20, other: {"a":0}}, {x: 3, y: 1, type: "triangle", size: 20, other: {"a":0}}, {x: 4, y: 1, type: "triangle", size: 20, other: {"a":0}}, {x: 4, y: 2, type: "triangle", size: 20, other: {"a":0}}, {x: 4, y: 3, type: "triangle", size: 20, other: {"a":0}}, {x: 5, y: 3, type: "triangle", size: 20, other: {"a":0}}, {x: 5, y: 2, type: "triangle", size: 20, other: {"a":0}}, {x: 5, y: 4, type: "triangle", size: 20, other: {"a":0}}, {x: 4, y: 4, type: "triangle", size: 20, other: {"a":0}}, {x: 4, y: 5, type: "triangle", size: 20, other: {"a":0}}, {x: 3, y: 5, type: "triangle", size: 20, other: {"a":0}}, {x: 3, y: 4, type: "triangle", size: 20, other: {"a":0}}, {x: 2, y: 4, type: "triangle", size: 20, other: {"a":0}}, {x: 2, y: 5, type: "triangle", size: 20, other: {"a":0}}, {x: 2, y: 3, type: "triangle", size: 20, other: {"a":0}}, {x: 1, y: 3, type: "triangle", size: 20, other: {"a":0}}, {x: 1, y: 4, type: "triangle", size: 20, other: {"a":0}}, {x: 1, y: 2, type: "triangle", size: 20, other: {"a":0}}], description: [
+			" = range",
+			"Click on this piece, then",
+			"hold down on a piece in",
+			"range. You can now drag",
+			"it anywhere in range.",
+			"You cannot move bases,",
+			"or other pillars, and",
+			"you can only move one",
+			"resource or opponent's",
+			"piece per turn."],
+			descriptionSymbols: [
+			{x: 225, y: 150, type: "triangle", size: 20}]
+		}
+	}, {type: "sand gatherer", 
+		stats: [{name: "health", value: "2"}, {name: "inventory space", value: "2"}, {name: "cost", value: 25}],
+		basicInfo: ["Cannot be repackaged."],
+		hasEot: true, eotDescription: "Mine 1 sand from the ground (each tile has 3 sand). Then, if auto-output is enabled, output whatever is inside of this to an adjacent tile (configured in scan menu).",
+		board: {w: 3, h: 3, pieces: [{x: 2, y: 2, type: "sand gatherer", variant: 1, direction: "up"}], symbols: [{x: 2, y: 1, type: "circle", size: 16, other: {"a":0}}, {x: 3, y: 2, type: "circle", size: 16, other: {"a":0}}, {x: 2, y: 3, type: "circle", size: 16, other: {"a":0}}, {x: 1, y: 2, type: "circle", size: 16, other: {"a":0}}], description: [
+			" = auto-output locations",
+			"Mines 1 sand from ground (each",
+			"tile has 3 sand). Then, if",
+			"auto-output is enabled, output",
+			"the first item inside of this",
+			"to the output location",
+			"(configured in scan menu)."],
+			descriptionSymbols: [
+			{x: 175, y: 150, type: "circle", size: 20}]
+		}
+	}, {type: "force converter", 
+		stats: [{name: "health", value: "1"}, {name: "inventory space", value: "4"}, {name: "cost", value: 42}],
+		basicInfo: ["Whenever this piece or a piece it", "protects is hit, convert the damage into", "energy. If this piece's inventory is", "full and it is hit, it will explode,", "dealing 4 damage to all surrounding", "pieces. Cannot protect bases."],
+		hasEot: true, eotDescription: "Store up to 2 energy.",
+		hasAction: true, actionDescription: "If damage absorbtion is enabled, use 2 stored energy to disable this ability. If it is already disabled, re-enable it for free.",
+		board: {w: 5, h: 5, pieces: [{x: 3, y: 3, type: "force converter", variant: 1, direction: "up"}], symbols: [{x: 2.8, y: 1.8, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}, {x: 2.8, y: 3.8, type: "diamond", size: 16, other: {"a":-1.5707963267948966}}, {x: 3.24, y: 2.24, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 3.24, y: 4.24, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 4, y: 4, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 4, y: 3, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 4, y: 2, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 2, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 3, type: "circle", size: 16, other: {"a":-1.5707963267948966}}, {x: 2, y: 4, type: "circle", size: 16, other: {"a":-1.5707963267948966}}], description: [
+			" = protected tiles",
+			" = explosion targets",
+			"If this or    pieces are ",
+			"hit, convert damage taken ",
+			"into energy items. If ",
+			"this or protected piece ",
+			"is hit and inventory is ",
+			"full, explode (die and ",
+			"deal 4 damage to all",
+			"    pieces."],
+			descriptionSymbols: [
+			{x: 225, y: 150, type: "diamond", size: 20},
+			{x: 225, y: 168, type: "circle", size: 20},
+			{x: 336, y: 187, type: "diamond", size: 20},
+			{x: 251, y: 313, type: "circle", size: 20}]
+		}
+	}, {type: "refractor", 
+		stats: [{name: "health", value: "1"}, {name: "inventory space", value: "2"}, {name: "cost", value: 40}],
+		basicInfo: ["Immune to piercing weapons."],
+		hasEot: true, eotDescription: "If there is at least 1 glass item inside of this, give all cardinally adjacent tiles 1 energy.",
+		board: {w: 5, h: 5, pieces: [{x: 3, y: 3, type: "refractor", variant: 1, direction: "up"}], symbols: [{x: 3, y: 2, type: "diamond", size: 16, other: {"a":0}}, {x: 4, y: 3, type: "diamond", size: 16, other: {"a":0}}, {x: 3, y: 4, type: "diamond", size: 16, other: {"a":0}}, {x: 2, y: 3, type: "diamond", size: 16, other: {"a":0}}], description: [
+			" = output locations",
+			"Sequence: ",
+			"If this has at least 1 ",
+			"glass, give all    ",
+			"pieces 1 energy item."],
+			descriptionSymbols: [
+			{x: 225, y: 150, type: "diamond", size: 20},
+			{x: 378, y: 204, type: "diamond", size: 20}]
+		}
 	}];
 	
-
 var pieceStatsMode = "text";
 
 var pieceStatsBoard = 0;
@@ -16176,6 +16339,9 @@ var textDictionary = [{name: "inventory", text: "Pieces with inventories can sto
 	{name: "stone", text: "Mined from rocks or from the ground by drills. Sells for 20 scrap, and is worth 12 scrap in an appraiser."},
 	{name: "wood", text: "Harvested from trees, or made by a woodcutter. Sells for 24 scrap, and is worth 10 scrap in an appraiser."},
 	{name: "gold", text: "Mined from gold rocks or from the ground by drills. Can be smelted into alloys in the smelter. Sells for 34 scrap, and is worth 17 scrap in an appraiser."},
+	{name: "sand", text: "Obtained by sand gatherers. Sells for 12 scrap, and is worth 8 scrap in an appraiser. 2 sand can be used to make glass in the smelter."},
+	{name: "glass", text: "Obtained by combining 2 glass in the smelter. Sells for 40 scrap, and is worth 20 scrap in an appraiser. Acts as 1 energy that doesn't get consumed inside of pieces. Reduces damage from piercing weapons by 1 for the piece this is inside of, and stops all piercing beams."},
+	{name: "charcoal", text: "Obtained from smelting 1 wood in a smelter. Sells for 28 scrap, and is worth 14 scrap in an appraiser. Can be used in a polluter to generate 3 energy."},
 	{name: "auto-output",  text: "Pieces with this function can automatically move 1 item from their inventory into the inventory of an adjacent tile as part of their sequencing. Configured in the scan menu."},
 	{name: "damage",  text: "Hurts targets. Damaged or healed targets cannot be repackaged. (repackage units in the delete menu)."},
 	{name: "route",  text: "Moves items around in its vicinity. Configured in the scan menu."},
@@ -16685,6 +16851,8 @@ var showStartingOptions = function() {
 				isPicking = false;
 				
 				for(var i = 0; i < startingOptions.length; i++) {
+					console.log("startingoption: " + i)
+					console.log(startingOptions.length)
 					if (startingOptions[i].picked) {
 						if (activePlayer == 1) {
 							var p = p1;
@@ -16703,15 +16871,26 @@ var showStartingOptions = function() {
 						} else if (startingOptions[i].name == "combat base") {
 							p.isCombatBase = true;
 						} else if (startingOptions[i].name == "early logistics") {
+							console.log(p.items)
 							p.items.push({item: "jumper", amount: 1});
-							for(var i = 0; i < p.items.length; i++) {
-								if (p.items[i].item == "pipe") {
-									p.items[i].amount -= 2;
+							for(var j = 0; j < p.items.length; j++) {
+								if (p.items[j].item == "pipe") {
+									p.items[j].amount -= 2;
 								}
 								break;
 							}
 						} else if (startingOptions[i].name == "pillar swap") {
-							p.items = [{item: "pillar", amount: 1}];
+							for(var j = 0; j < p.items.length; j++) {
+								if (p.items[j].item == "pipe") {
+									p.items[j].amount -= 3;
+								}
+							}
+							for(var j = 0; j < p.items.length; j++) {
+								if (p.items[j].item == "generator") {
+									p.items[j].amount -= 1;
+								}
+							}
+							p.items.push({item: "pillar", amount: 1});
 						}
 					}
 				}
@@ -18573,6 +18752,27 @@ var handleAction = function(action) {
 			gameSettings = d;
 			initialize();
 			whereAt = "playing";
+		} else if (action.type === "movePiece") {
+			var d = action.data;
+			
+			var originalPos = d.piecePos;
+			
+			var p = getCoordsOnPlatform(d.newPos.x, d.newPos.y);
+			console.log(p)
+			
+			var pieceMoving = accessPoint(originalPos.x, originalPos.y, "main");
+			
+			pieceMoving.x = p.x + p.platform.x;
+			pieceMoving.y = p.y + p.platform.y;
+			
+			p.platform.grid[p.x - 1][p.y - 1] = pieceMoving;
+			
+			if (pieceMoving.hasMovementUpdate) {
+				pieceMoving.movementUpdate();
+			}
+			
+			var p = getCoordsOnPlatform(originalPos.x, originalPos.y);
+			p.platform.grid[p.x - 1][p.y - 1] = 0;
 		}
 	}
 }
@@ -18863,8 +19063,8 @@ var line = function(positions, size, color, type) {
 	}
 };
 
-var blockPreset = [{x: 250, y: 455, w: 200, h: 50, text: ["Base Pack"], textSize: 25, connections: []}, {x: 220, y: 395, w: 20, h: 20, text: ["1"], textSize: 15, connections: [0]}, {x: 280, y: 395, w: 20, h: 20, text: ["2"], textSize: 15, connections: [1]}, {x: 250, y: 350, w: 20, h: 20, text: ["3"], textSize: 15, connections: [2]}, {x: 175, y: 350, w: 40, h: 40, text: ["Late", "Game", "Pack"], textSize: 11, connections: [3]}, {x: 220, y: 285, w: 40, h: 40, text: ["Alloy", "Pack"], textSize: 12, connections: [3]}, {x: 220, y: 225, w: 40, h: 40, text: ["Glass", "Pack"], textSize: 13, connections: [5]}, {x: 280, y: 285, w: 40, h: 40, text: ["Wood", "Pack"], textSize: 13, connections: [3]}, {x: 75, y: 350, w: 120, h: 20, text: ["Force Converter"], textSize: 12, connections: [4]}, {x: 75, y: 325, w: 90, h: 20, text: ["Perfect"], textSize: 13, connections: [4]}, {x: 75, y: 375, w: 100, h: 20, text: ["Jailbreak"], textSize: 13, connections: [4]}, {x: 75, y: 280, w: 100, h: 20, text: ["Refractor"], textSize: 13, connections: [4, 6]}, {x: 355, y: 330, w: 80, h: 20, text: ["Bonus 1"], textSize: 14, connections: [3]}, {x: 355, y: 370, w: 80, h: 20, text: ["Bonus 2"], textSize: 14, connections: [3]}];
-var linePreset = [{positions: [{x: 250 , y: 430}, {x: 250 , y: 415}, {x: 220 , y: 415}, {x: 220 , y: 405}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 230 , y: 395}, {x: 270 , y: 395}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 280 , y: 385}, {x: 280 , y: 375}, {x: 250 , y: 375}, {x: 250 , y: 360}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 250 , y: 340}, {x: 250 , y: 325}, {x: 280 , y: 325}, {x: 280 , y: 305}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 250 , y: 325}, {x: 220 , y: 325}, {x: 220 , y: 305}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 240 , y: 350}, {x: 195 , y: 350}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 220 , y: 265}, {x: 220 , y: 245}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 155 , y: 350}, {x: 135 , y: 350}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 145 , y: 350}, {x: 145 , y: 325}, {x: 120 , y: 325}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 145 , y: 350}, {x: 145 , y: 375}, {x: 125 , y: 375}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 175 , y: 330}, {x: 175 , y: 300}, {x: 75 , y: 300}, {x: 75 , y: 290}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 200 , y: 225}, {x: 175 , y: 225}, {x: 175 , y: 280}, {x: 125 , y: 280}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 260 , y: 350}, {x: 290 , y: 350}, {x: 290 , y: 330}, {x: 315 , y: 330}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 260 , y: 350}, {x: 290 , y: 350}, {x: 290 , y: 370}, {x: 315 , y: 370}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}];
+var blockPreset = [{x: 250, y: 455, w: 200, h: 50, text: ["Base Pack"], textSize: 25, connections: []}, {x: 220, y: 395, w: 20, h: 20, text: ["1"], textSize: 15, connections: [0]}, {x: 280, y: 395, w: 20, h: 20, text: ["2"], textSize: 15, connections: [1]}, {x: 250, y: 350, w: 20, h: 20, text: ["3"], textSize: 15, connections: [2]}, {x: 175, y: 350, w: 40, h: 40, text: ["Late", "Game", "Pack"], textSize: 11, connections: [3]}, {x: 220, y: 285, w: 40, h: 40, text: ["Alloy", "Pack"], textSize: 12, connections: [3]}, {x: 220, y: 225, w: 40, h: 40, text: ["Glass", "Pack"], textSize: 13, connections: [5]}, {x: 280, y: 285, w: 40, h: 40, text: ["Wood", "Pack"], textSize: 13, connections: [3]}, {x: 75, y: 350, w: 120, h: 20, text: ["Force Converter"], textSize: 12, connections: [4]}, {x: 75, y: 325, w: 90, h: 20, text: ["Perfect"], textSize: 13, connections: [4]}, {x: 75, y: 375, w: 100, h: 20, text: ["Jailbreak"], textSize: 13, connections: [4]}, {x: 130, y: 280, w: 90, h: 20, text: ["Artillery"], textSize: 12, connections: [4, 5]}, {x: 130, y: 220, w: 90, h: 20, text: ["Refractor"], textSize: 12, connections: [6, 4]}, {x: 350, y: 330, w: 80, h: 20, text: ["Bonus 1"], textSize: 14, connections: [3]}, {x: 350, y: 370, w: 80, h: 20, text: ["Bonus 2"], textSize: 14, connections: [3]}];
+var linePreset = [{positions: [{x: 250 , y: 430}, {x: 250 , y: 415}, {x: 220 , y: 415}, {x: 220 , y: 405}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 230 , y: 395}, {x: 270 , y: 395}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 280 , y: 385}, {x: 280 , y: 375}, {x: 250 , y: 375}, {x: 250 , y: 360}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 250 , y: 340}, {x: 250 , y: 325}, {x: 280 , y: 325}, {x: 280 , y: 305}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 250 , y: 325}, {x: 220 , y: 325}, {x: 220 , y: 305}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 240 , y: 350}, {x: 195 , y: 350}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 220 , y: 265}, {x: 220 , y: 245}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 155 , y: 350}, {x: 135 , y: 350}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 145 , y: 350}, {x: 145 , y: 325}, {x: 120 , y: 325}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 145 , y: 350}, {x: 145 , y: 375}, {x: 125 , y: 375}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 175 , y: 330}, {x: 175 , y: 305}, {x: 130 , y: 305}, {x: 130 , y: 290}, {x: 130 , y: 290}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 200 , y: 285}, {x: 190 , y: 285}, {x: 190 , y: 280}, {x: 175 , y: 280}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 200 , y: 225}, {x: 190 , y: 225}, {x: 190 , y: 220}, {x: 175 , y: 220}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 130 , y: 305}, {x: 70 , y: 305}, {x: 70 , y: 250}, {x: 130 , y: 250}, {x: 130 , y: 230}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 260 , y: 350}, {x: 290 , y: 350}, {x: 290 , y: 330}, {x: 310 , y: 330}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}, {positions: [{x: 260 , y: 350}, {x: 290 , y: 350}, {x: 290 , y: 370}, {x: 310 , y: 370}], size: 2, color: "rgb(0, 0, 0)", type: "solid"}];
 
 var blockDescriptions = [{name: "Base Pack", description: "pieces: pipe, chest, harvester, generator, chipper"},
 	{name: "1", description: "pieces: drill s, appraiser. adds gold spawn on turn 3."},
@@ -18897,9 +19097,39 @@ var packSelectOffsetY = 0;
 
 var gameSettings;
 
+var gameTimer = {
+	hasGameTimer: false,
+	currentTime: 0,
+	timePerRound: 20,
+	timeChangePerRound: 0,
+	minTime: 0,
+	maxTime: 0,
+	hasMaxTime: false,
+	carriesOver: false,
+	p1SavedTime: 0,
+	p2SavedTime: 0
+};
+
+var inTimerSettings = false;
+
+//made of {type: "toggle, slider, dropdown", text: string, value: pointer to attribute of timerSettings, 
+//(slider only) minValue: num, maxValue: num, 
+//(dropdown only) options: [strings], currentOption: 0, dropdownOpen: boolean}
+//time numbers are in seconds!
+var timerUi = [
+	{type: "toggle", text: "Use Timer", value: gameTimer.hasGameTimer},
+	{type: "slider", text: "Time Per Turn", value: gameTimer.timePerRound, minValue: 10, maxValue: 300},
+	{type: "toggle", text: "Time Carries Over", value: gameTimer.carriesOver},
+	{type: "slider", text: "Change Per Turn", value: gameTimer.timeChangePerRound, minValue: -30, maxValue: 30},
+	{type: "slider", text: "Minimum Time", value: gameTimer.minTime, minValue: 8, maxValue: 60},
+	{type: "toggle", text: "Has Maximum Time", value: gameTimer.hasMaxTime},
+	{type: "slider", text: "Maximum Time", value: gameTimer.maxTime, minValue: 60, maxValue: 300},]
+
 var packSelect = function() {
 	ctx.fillStyle = "rgb(200, 200, 200)";
 	ctx.fillRect(0, 0, 500 * sf, 500 * sf);
+	
+	//drawing blocks and lines
 	
 	for(var i = 0; i < lines.length; i++) {
 		lines[i].draw(packSelectOffsetX, packSelectOffsetY);
@@ -18913,6 +19143,191 @@ var packSelect = function() {
 		blocks[i].description(packSelectOffsetX, packSelectOffsetY);
 	}
 	
+	//timer stuff
+	ctx.fillStyle = "rgb(120, 180, 255)";
+	ctx.fillRect(245 * sf, 30 * sf, 250 * sf, 20 * sf);
+	
+	ctx.fillStyle = "rgb(0, 0, 0)";
+	ctx.font = (14 * sf) + "px Courier New";
+	ctx.textAlign = "center";
+	ctx.fillText("Timer Settings", 370 * sf, 43 * sf);
+	
+	ctx.strokeStyle = "rgb(0, 0, 0)";
+	ctx.lineWidth = 1 * sf;
+	if (mouseInside(245 * sf, 30 * sf, 250 * sf, 20 * sf)) {
+		ctx.lineWidth = 2 * sf;
+		if (md) {
+			md = false;
+			if (inTimerSettings) {
+				inTimerSettings = false;
+			} else {
+				inTimerSettings = true;
+			}
+		}
+	}
+	ctx.strokeRect(245 * sf, 30 * sf, 250 * sf, 20 * sf);
+	
+	if (inTimerSettings) {
+		ctx.fillStyle = "rgb(140, 200, 230)";
+		ctx.fillRect(245 * sf, 55 * sf, 250 * sf, 200 * sf);
+		
+		for(var i = 0; i < timerUi.length; i++) {
+			var oy = 60 + i * 22;
+			ctx.fillStyle = "rgb(0, 0, 0)";
+			ctx.font = (13 * sf) + "px Courier New";
+			ctx.textAlign = "left";
+			ctx.fillText(timerUi[i].text, 255 * sf, (oy + 10) * sf);
+			if (timerUi[i].type === "toggle") {
+				var ox = ctx.measureText(timerUi[i].text).width / sf + 270;
+				if (timerUi[i].value) {
+					ctx.fillStyle = "rgb(120, 230, 210)";
+				} else {
+					ctx.fillStyle = "rgb(200, 160, 100)";
+				}
+				ctx.fillRect(ox * sf, oy * sf, 35 * sf, 15 * sf);
+				ctx.fillStyle = "rgb(0, 0, 0)";
+				if (timerUi[i].value) {
+					ctx.fillRect((ox + 22) * sf, (oy + 2) * sf, 11 * sf, 11 * sf);
+				} else {
+					ctx.fillRect((ox + 2) * sf, (oy + 2) * sf, 11 * sf, 11 * sf);
+				}
+				ctx.strokeStyle = "rgb(40, 120, 190)";
+				ctx.lineWidth = 1 * sf;
+				if (mouseInside(ox * sf, oy * sf, 35 * sf, 15 * sf)) {
+					ctx.lineWidth = 2 * sf;
+					if (md) {
+						md = false;
+						if (timerUi[i].value) {
+							timerUi[i].value = false;
+						} else {
+							timerUi[i].value = true;
+						}
+					}
+				}
+				ctx.strokeRect(ox * sf, oy * sf, 35 * sf, 15 * sf);
+			} else if (timerUi[i].type === "slider") {
+				oy -= 2;
+				var ox = ctx.measureText(timerUi[i].text).width / sf + 250;
+				var w = 495 - ox;
+				var uiW = 110;
+				
+				if (w >= uiW) {
+					//var nox = ox + ((w - uiW)/ 2);
+					var nox = 485 - uiW;
+					var changed = false;
+					//-20
+					ctx.fillStyle = "rgb(90, 60, 35)";
+					ctx.fillRect((nox + 2) * sf, (oy + 5) * sf, 8 * sf, 8 * sf);
+					ctx.strokeStyle = "rgb(0, 0, 0)";
+					ctx.lineWidth = 1 * sf;
+					if (mouseInside((nox + 2) * sf, (oy + 5) * sf, 8 * sf, 8 * sf)) {
+						ctx.lineWidth = 2 * sf;
+						if (md) {
+							md = false;
+							changed = true;
+							timerUi[i].value -= 20;
+						}
+					}
+					ctx.strokeRect((nox + 2) * sf, (oy + 5) * sf, 8 * sf, 8 * sf);
+					
+					//-5
+					ctx.fillStyle = "rgb(150, 90, 55)";
+					ctx.fillRect((nox + 12) * sf, (oy + 5) * sf, 8 * sf, 8 * sf);
+					ctx.strokeStyle = "rgb(0, 0, 0)";
+					ctx.lineWidth = 1 * sf;
+					if (mouseInside((nox + 12) * sf, (oy + 5) * sf, 8 * sf, 8 * sf)) {
+						ctx.lineWidth = 2 * sf;
+						if (md) {
+							md = false;
+							changed = true;
+							timerUi[i].value -= 5;
+						}
+					}
+					ctx.strokeRect((nox + 12) * sf, (oy + 5) * sf, 8 * sf, 8 * sf);
+					
+					//-1
+					ctx.fillStyle = "rgb(200, 120, 75)";
+					ctx.fillRect((nox + 22) * sf, (oy + 5) * sf, 8 * sf, 8 * sf);
+					ctx.strokeStyle = "rgb(0, 0, 0)";
+					ctx.lineWidth = 1 * sf;
+					if (mouseInside((nox + 22) * sf, (oy + 5) * sf, 8 * sf, 8 * sf)) {
+						ctx.lineWidth = 2 * sf;
+						if (md) {
+							md = false;
+							changed = true;
+							timerUi[i].value -= 1;
+						}
+					}
+					ctx.strokeRect((nox + 22) * sf, (oy + 5) * sf, 8 * sf, 8 * sf);
+					
+					//display
+					ctx.fillStyle = "rgb(0, 0, 0)";
+					ctx.fillRect((nox + 35) * sf, (oy + 2) * sf, 40 * sf, 14 * sf);
+					ctx.fillStyle = "rgb(0, 220, 0)";
+					ctx.font = (13 * sf) + "px Courier New";
+					ctx.textAlign = "center";
+					ctx.fillText(timerUi[i].value, (nox + 55) * sf, (oy + 13) * sf);
+					
+					//+1
+					ctx.fillStyle = "rgb(90, 200, 115)";
+					ctx.fillRect((nox + 80) * sf, (oy + 5) * sf, 8 * sf, 8 * sf);
+					ctx.strokeStyle = "rgb(0, 0, 0)";
+					ctx.lineWidth = 1 * sf;
+					if (mouseInside((nox + 80) * sf, (oy + 5) * sf, 8 * sf, 8 * sf)) {
+						ctx.lineWidth = 2 * sf;
+						if (md) {
+							md = false;
+							changed = true;
+							timerUi[i].value += 1;
+						}
+					}
+					ctx.strokeRect((nox + 80) * sf, (oy + 5) * sf, 8 * sf, 8 * sf);
+					
+					//+5
+					ctx.fillStyle = "rgb(60, 140, 75)";
+					ctx.fillRect((nox + 90) * sf, (oy + 5) * sf, 8 * sf, 8 * sf);
+					ctx.strokeStyle = "rgb(0, 0, 0)";
+					ctx.lineWidth = 1 * sf;
+					if (mouseInside((nox + 90) * sf, (oy + 5) * sf, 8 * sf, 8 * sf)) {
+						ctx.lineWidth = 2 * sf;
+						if (md) {
+							md = false;
+							changed = true;
+							timerUi[i].value += 5;
+						}
+					}
+					ctx.strokeRect((nox + 90) * sf, (oy + 5) * sf, 8 * sf, 8 * sf);
+					
+					//+20
+					ctx.fillStyle = "rgb(30, 110, 45)";
+					ctx.fillRect((nox + 100) * sf, (oy + 5) * sf, 8 * sf, 8 * sf);
+					ctx.strokeStyle = "rgb(0, 0, 0)";
+					ctx.lineWidth = 1 * sf;
+					if (mouseInside((nox + 100) * sf, (oy + 5) * sf, 8 * sf, 8 * sf)) {
+						ctx.lineWidth = 2 * sf;
+						if (md) {
+							md = false;
+							changed = true;
+							timerUi[i].value += 20;
+						}
+					}
+					ctx.strokeRect((nox + 100) * sf, (oy + 5) * sf, 8 * sf, 8 * sf);
+					
+					
+					if (changed) {
+						if (timerUi[i].value < timerUi[i].minValue) {
+							timerUi[i].value = timerUi[i].minValue;
+						}
+						if (timerUi[i].value > timerUi[i].maxValue) {
+							timerUi[i].value = timerUi[i].maxValue;
+						}
+					}
+				}
+			}
+		}
+	}
+	
+	//readying stuff
 	ctx.fillStyle = "rgb(50, 180, 60)";
 	ctx.fillRect(360 * sf, 430 * sf, 130 * sf, 50 * sf);
 	
@@ -19027,15 +19442,86 @@ var packSelect = function() {
 				}
 			}
 			
+			gameTimer = {
+				hasGameTimer: false,
+				currentTime: 0,
+				timePerRound: 20,
+				timeChangePerRound: 0,
+				minTime: 0,
+				maxTime: 0,
+				hasMaxTime: false,
+				carriesOver: false,
+				p1SavedTime: 0,
+				p2SavedTime: 0
+			};
+			
+			for(var i = 0; i < timerUi.length; i++) {
+				var t = timerUi[i];
+				if (t.text === "Use Timer") {
+					gameTimer.hasGameTimer = t.value;
+				} else if (t.text === "Time Per Turn") {
+					gameTimer.timePerRound = t.value;
+				} else if (t.text === "Time Carries Over") {
+					gameTimer.carriesOver = t.value;
+				} else if (t.text === "Change Per Turn") {
+					gameTimer.timeChangePerRound = t.value;
+				} else if (t.text === "Minimum Time") {
+					gameTimer.minTime = t.value;
+				} else if (t.text === "Has Maximum Time") {
+					gameTimer.hasMaxTime = t.value;
+				} else if (t.text === "Maximum Time") {
+					gameTimer.maxTime = t.value;
+				}
+			}
+			
+			gameTimer.currentTime = gameTimer.timePerRound;
+			
 			initialize();
 			queueTransition(120, "playing");
 			
 		}
 	}
 	ctx.strokeRect(360 * sf, 430 * sf, 130 * sf, 50 * sf)
-}
+};
+
+var drawTimer = function() {
+	gameTimer.currentTime -= 1/60 * dt;
+	if (gameTimer.currentTime <= 0) {
+		endTurn();
+	}
+	var xo = 420;
+	var yo = 35;
+	ctx.fillStyle = "rgb(20, 120, 140)";
+	ctx.fillRect((xo - 5) * sf, (yo - 5) * sf, 80 * sf, 28 * sf);
+	ctx.fillStyle = "rgb(30, 30, 30)";
+	ctx.fillRect(xo * sf, yo * sf, 15 * sf, 3 * sf);
+	ctx.fillRect(xo * sf, (yo + 15) * sf, 15 * sf, 3 * sf);
+	ctx.beginPath();
+	ctx.arc((xo + 7.5) * sf, (yo + 3) * sf, 6 * sf, 0, Math.PI, false);
+	ctx.fill();
+	ctx.beginPath();
+	ctx.arc((xo + 7.5) * sf, (yo + 15) * sf, 6 * sf, 0, Math.PI, true);
+	ctx.fill();
+	
+	if (gameTimer.currentTime < 30) {
+		ctx.fillStyle = "rgb(255, 90, 120)";
+	} else {
+		ctx.fillStyle = "rgb(255, 255, 255)";
+	}
+	ctx.font = (18 * sf) + "px Courier New";
+	ctx.textAlign = "center";
+	var timerText = Math.floor(gameTimer.currentTime / 60) + ":" + Math.floor(gameTimer.currentTime % 60);
+	if (gameTimer.currentTime % 60 < 10) {
+		timerText = Math.floor(gameTimer.currentTime / 60) + ":0" + Math.floor(gameTimer.currentTime % 60);
+	}
+	
+	ctx.fillText(timerText, (xo + 45) * sf, (yo + 14) * sf);
+};
 
 var auras = [];
+
+var dt = 1;
+var lastTime = Date.now();
 
 var loop = function() {
   screenWidth = window.innerWidth
@@ -19060,6 +19546,11 @@ var loop = function() {
 	if (deselectedLastFrame && !md) {
 		deselectedLastFrame = false;
 	}
+	
+	var dt = (Date.now() - lastTime) / (1000 / 60)
+		
+	lastTime = Date.now();
+	
 if (whereAt == "mainMenu") {
 	mainMenu();
 } else if (whereAt == "tutorial") {
@@ -19281,11 +19772,21 @@ if (whereAt == "mainMenu") {
             tl.grid[i][j] = main.grid[i][j];
           }
         }
+		for(var i = 0; i < 4; i++) {
+          for(var j = 0; j < 4; j++) {
+            tl.sand[i][j] = main.sand[i][j];
+          }
+        }
 
         var tr = new platform(12, 3, 4, 4, "main", {anim: true, animStart: {x: 12, y: 3}, animEnd: {x: 13, y: 2}, animTime: 70, sides: {up: true, down: false, left: false, right: true}});
         for(var i = 0; i < 4; i++) {
           for(var j = 0; j < 4; j++) {
             tr.grid[i][j] = main.grid[i + 4][j];
+          }
+        }
+		for(var i = 0; i < 4; i++) {
+          for(var j = 0; j < 4; j++) {
+            tr.sand[i][j] = main.sand[i + 4][j];
           }
         }
 
@@ -19295,11 +19796,21 @@ if (whereAt == "mainMenu") {
             bl.grid[i][j] = main.grid[i][j + 4];
           }
         }
+		for(var i = 0; i < 4; i++) {
+          for(var j = 0; j < 4; j++) {
+            bl.sand[i][j] = main.sand[i][j + 4];
+          }
+        }
 
         var br = new platform(12, 7, 4, 4, "main", {anim: true, animStart: {x: 12, y: 7}, animEnd: {x: 13, y: 8}, animTime: 70, sides: {up: false, down: true, left: false, right: true}});
         for(var i = 0; i < 4; i++) {
           for(var j = 0; j < 4; j++) {
             br.grid[i][j] = main.grid[i + 4][j + 4];
+          }
+        }
+		for(var i = 0; i < 4; i++) {
+          for(var j = 0; j < 4; j++) {
+            br.sand[i][j] = main.sand[i + 4][j + 4];
           }
         }
 
@@ -19432,8 +19943,8 @@ if (whereAt == "mainMenu") {
           for(var j = 0; j < np.grid[i].length; j++) {
             var t = np.grid[i][j];
             if (t) {
-              if (t.hasExpansionUpdate) {
-                t.expansionUpdate();
+              if (t.hasMovementUpdate) {
+                t.movementUpdate();
               }
             }
           }
@@ -19842,7 +20353,13 @@ if (whereAt == "mainMenu") {
 
 
 docsButton();
-	
+
+if (whereAt == "playing") {
+	if (gameTimer.hasGameTimer) {
+		drawTimer();
+	}
+}
+
 if (inTransition) {
 	doTransition();
 }
