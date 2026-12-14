@@ -2,19 +2,18 @@ var ran = function(max) {
   return(Math.floor(Math.random() * max))
 };
 
-
-
-
 var rand = function(max) {
   return(Math.random() * max)
 };
 
-
+var clamp = function(val, min, max) {
+	return Math.min(Math.max(val, min), max);
+};
 
 
 var ctx = document.getElementById("canvas").getContext("2d")
 
-
+var hasInteracted = false;
 
 
 //relic
@@ -48,52 +47,6 @@ var p1 = {
   liquidCosts: {
   	mosquito: 0
   },
-  tilemap: {
-    pipe: {
-      time: [
-        [1, 1, 1, 1, 0, 0, 0, 0], 
-        [1, 1, 1, 1, 0, 0, 0, 0], 
-        [1, 1, 1, 1, 0, 0, 0, 0], 
-        [1, 1, 1, 1, 0, 0, 0, 0], 
-        [1, 1, 1, 1, 0, 0, 0, 0], 
-        [1, 1, 1, 1, 0, 0, 0, 0], 
-        [1, 1, 1, 1, 0, 0, 0, 0], 
-        [1, 1, 1, 1, 0, 0, 0, 0]
-      ],
-      cost: [
-        [12, 10, 5, 2, 0, 0, 0, 0], 
-        [12, 10, 5, 2, 0, 0, 0, 0], 
-        [12, 10, 5, 2, 0, 0, 0, 0], 
-        [12, 10, 5, 2, 0, 0, 0, 0], 
-        [12, 10, 5, 2, 0, 0, 0, 0], 
-        [12, 10, 5, 2, 0, 0, 0, 0], 
-        [12, 10, 5, 2, 0, 0, 0, 0], 
-        [12, 10, 5, 2, 0, 0, 0, 0]
-      ]
-    },
-    production: {
-      time: [
-        [2, 2, 1, 1, 1, 0, 0, 0], 
-        [2, 2, 1, 1, 1, 0, 0, 0], 
-        [2, 2, 1, 1, 1, 0, 0, 0], 
-        [2, 2, 1, 1, 1, 0, 0, 0], 
-        [2, 2, 1, 1, 1, 0, 0, 0], 
-        [2, 2, 1, 1, 1, 0, 0, 0], 
-        [2, 2, 1, 1, 1, 0, 0, 0], 
-        [2, 2, 1, 1, 1, 0, 0, 0]
-      ],
-      cost: [
-        [20, 16, 10, 8, 5, 0, 0, 0], 
-        [20, 16, 10, 8, 5, 0, 0, 0],
-        [20, 16, 10, 8, 5, 0, 0, 0],
-        [20, 16, 10, 8, 5, 0, 0, 0],
-        [20, 16, 10, 8, 5, 0, 0, 0],
-        [20, 16, 10, 8, 5, 0, 0, 0],
-        [20, 16, 10, 8, 5, 0, 0, 0],
-        [20, 16, 10, 8, 5, 0, 0, 0],
-      ]
-    }
-  },
   shopPool: ["pipe", "chest", "generator", "harvester", "chipper"],
   rotationsLeft: 2
 }
@@ -107,62 +60,79 @@ var p2 = {
   	mosquito: 0
   },
   isCombatBase: false,
-  tilemap: {
-    pipe: {
-      time: [
-        [0, 0, 0, 0, 1, 1, 1, 1], 
-        [0, 0, 0, 0, 1, 1, 1, 1], 
-        [0, 0, 0, 0, 1, 1, 1, 1], 
-        [0, 0, 0, 0, 1, 1, 1, 1], 
-        [0, 0, 0, 0, 1, 1, 1, 1], 
-        [0, 0, 0, 0, 1, 1, 1, 1], 
-        [0, 0, 0, 0, 1, 1, 1, 1], 
-        [0, 0, 0, 0, 1, 1, 1, 1], 
-      ],
-      cost: [
-        [0, 0, 0, 0, 2, 5, 10, 12], 
-        [0, 0, 0, 0, 2, 5, 10, 12],
-        [0, 0, 0, 0, 2, 5, 10, 12],
-        [0, 0, 0, 0, 2, 5, 10, 12],
-        [0, 0, 0, 0, 2, 5, 10, 12],
-        [0, 0, 0, 0, 2, 5, 10, 12],
-        [0, 0, 0, 0, 2, 5, 10, 12],
-        [0, 0, 0, 0, 2, 5, 10, 12],
-      ]
-    },
-    production: {
-      time: [
-        [0, 0, 0, 1, 1, 1, 2, 2], 
-        [0, 0, 0, 1, 1, 1, 2, 2], 
-        [0, 0, 0, 1, 1, 1, 2, 2], 
-        [0, 0, 0, 1, 1, 1, 2, 2], 
-        [0, 0, 0, 1, 1, 1, 2, 2], 
-        [0, 0, 0, 1, 1, 1, 2, 2], 
-        [0, 0, 0, 1, 1, 1, 2, 2], 
-        [0, 0, 0, 1, 1, 1, 2, 2], 
-      ],
-      cost: [
-        [0, 0, 0, 5, 8, 10, 16, 20], 
-        [0, 0, 0, 5, 8, 10, 16, 20], 
-        [0, 0, 0, 5, 8, 10, 16, 20], 
-        [0, 0, 0, 5, 8, 10, 16, 20], 
-        [0, 0, 0, 5, 8, 10, 16, 20], 
-        [0, 0, 0, 5, 8, 10, 16, 20], 
-        [0, 0, 0, 5, 8, 10, 16, 20], 
-        [0, 0, 0, 5, 8, 10, 16, 20], 
-      ]
-    }
-  },
   shopPool: ["pipe", "chest", "generator", "harvester", "chipper"],
   rotationsLeft: 2
 }
 
+var sound = function(src) {
+  this.sound = document.createElement("audio");
+  this.sound.src = src;
+  this.sound.setAttribute("preload", "auto");
+  this.sound.setAttribute("controls", "none");
+  this.sound.style.display = "none";
+  document.body.appendChild(this.sound);
+  this.play = function(){
+    this.sound.play();
+  }
+  this.stop = function(){
+    this.sound.pause();
+  }
+};
 
+var playSound = function(src) {
+	var s = new sound(src);
+	s.play();
+};
 
+var musicHandler = {
+	handleMusic: function() {
+		if (this.isSwitchingMusic) {
+			this.currentMusicVolume -= 0.006;
+			if (this.currentSong) {
+				this.currentSong.sound.volume = clamp(this.currentMusicVolume, 0, 0.999);
+				console.log(this.currentMusicVolume);
+			}
+			if (this.newSong) {
+				this.newSong.sound.volume = clamp(1 - this.currentMusicVolume, 0, 0.999);
+			}
+			if (this.currentMusicVolume <= 0) {
+				this.currentMusicVolume = 1;
+				if (this.currentSong) {
+					this.currentSong.stop();
+				}
+				this.currentSong = this.newSong;
+				this.currentSong.sound.volume = 1;
+				this.isSwitchingMusic = false;
+			}
+		}
+	},
+	switchMusic: function(src) {
+		this.newSong = new sound(src);
+		this.newSong.play();
+		this.isSwitchingMusic = true;
+		this.newSong.sound.volume = 0;
+		this.newSong.sound.loop = true;
+	},
+	isSwitchingMusic: false,
+	currentMusicVolume: 1,
+	currentSong: 0,
+	newSong: 0
+};
 
+//assets
+var music = {
+	poison: "frontend/static/Assets/Music/poison.mp3",
+	shipment2: "frontend/static/Assets/Music/shipment 2.mp3",
+	forbiddenfruit: "frontend/static/Assets/Music/forbidden fruit.mp3",
+	motor: "frontend/static/Assets/Music/motor.mp3",
+	something: "frontend/static/Assets/Music/something.mp3",
+	alloy: "frontend/static/Assets/Music/alloy.mp3",
+	huck: "frontend/static/Assets/Music/huck.mp3"
+};
 
-
-
+/*const fileUrl = new URL("..");
+console.log(fileUrl)
+*/
 
 var mx = 0
 var my = 0
@@ -189,6 +159,10 @@ addEventListener("mousemove", function(e) {
 
 addEventListener("mousedown", function() {
 	md = true
+	if (!hasInteracted) {
+		musicHandler.switchMusic(music.poison);
+		hasInteracted = true;
+	}
 })
 
 
@@ -230,6 +204,10 @@ async function setClipboard(text) {
 }
 
 addEventListener("keydown", function(e) {
+	if (!hasInteracted) {
+		musicHandler.switchMusic(music.poison);
+		hasInteracted = true;
+	}
 	if (chatToggle) {
 		if (e.code.substring(0, 3) === "Key") {
 			if (shift) {
@@ -1361,7 +1339,6 @@ var piece = function(x, y, type, variant, direction, player, level) {
 			this.isActivating = false;
 			this.activationTime = 0;
 		}
-		
       }
     }
 
@@ -9169,39 +9146,51 @@ var endTurn = function() {
           p2.abilities.push("rotate");
           p2.rotations = 2;
         }
-        if (turn == 3 && gameSettings.hasGoldSpawn) {
-			if (isMultiplayer) {
-				if (userPlayer == 1) {
-					if (ran(2) == 0) {
-            			platforms[0].grid[0][3] = new piece(9, 7, "gold", 1, "up", "resource", "main");
-            			platforms[0].grid[7][4] = new piece(16, 8, "gold", 1, "up", "resource", "main");
-						send_action("spawn", {x: 9, y: 7, type: "gold", variant: 1, direction: "up", player: "resource", board: "main"});
-						send_action("spawn", {x: 16, y: 8, type: "gold", variant: 1, direction: "up", player: "resource", board: "main"});
-          			} else {
-            			platforms[0].grid[0][4] = new piece(9, 8, "gold", 1, "up", "resource", "main");
-            			platforms[0].grid[7][3] = new piece(16, 7, "gold", 1, "up", "resource", "main");
-						send_action("spawn", {x: 9, y: 8, type: "gold", variant: 1, direction: "up", player: "resource", board: "main"});
-						send_action("spawn", {x: 16, y: 7, type: "gold", variant: 1, direction: "up", player: "resource", board: "main"});
-          			}
+        if (turn == 3) {
+			musicHandler.switchMusic(music.alloy);
+			if (gameSettings.hasGoldSpawn) {
+				if (isMultiplayer) {
+					if (userPlayer == 1) {
+						if (ran(2) == 0) {
+	            			platforms[0].grid[0][3] = new piece(9, 7, "gold", 1, "up", "resource", "main");
+	            			platforms[0].grid[7][4] = new piece(16, 8, "gold", 1, "up", "resource", "main");
+							send_action("spawn", {x: 9, y: 7, type: "gold", variant: 1, direction: "up", player: "resource", board: "main"});
+							send_action("spawn", {x: 16, y: 8, type: "gold", variant: 1, direction: "up", player: "resource", board: "main"});
+	          			} else {
+	            			platforms[0].grid[0][4] = new piece(9, 8, "gold", 1, "up", "resource", "main");
+	            			platforms[0].grid[7][3] = new piece(16, 7, "gold", 1, "up", "resource", "main");
+							send_action("spawn", {x: 9, y: 8, type: "gold", variant: 1, direction: "up", player: "resource", board: "main"});
+							send_action("spawn", {x: 16, y: 7, type: "gold", variant: 1, direction: "up", player: "resource", board: "main"});
+	          			}
+					}
+				} else {
+	          		if (ran(2) == 0) {
+	            		platforms[0].grid[0][3] = new piece(9, 7, "gold", 1, "up", "resource", "main");
+	            		platforms[0].grid[7][4] = new piece(16, 8, "gold", 1, "up", "resource", "main");
+	          		} else {
+	            		platforms[0].grid[0][4] = new piece(9, 8, "gold", 1, "up", "resource", "main");
+	            		platforms[0].grid[7][3] = new piece(16, 7, "gold", 1, "up", "resource", "main");
+	          		}
 				}
-			} else {
-          		if (ran(2) == 0) {
-            		platforms[0].grid[0][3] = new piece(9, 7, "gold", 1, "up", "resource", "main");
-            		platforms[0].grid[7][4] = new piece(16, 8, "gold", 1, "up", "resource", "main");
-          		} else {
-            		platforms[0].grid[0][4] = new piece(9, 8, "gold", 1, "up", "resource", "main");
-            		platforms[0].grid[7][3] = new piece(16, 7, "gold", 1, "up", "resource", "main");
-          		}
 			}
         }
         if (turn == 4) {
           p1.abilities.push("move");
           p2.abilities.push("move");
         }
+		if (turn == 5) {
+			musicHandler.switchMusic(music.forbiddenfruit);
+		}
         if (turn == 6) {
           p1.abilities.push("demolish");
           p2.abilities.push("demolish");
         }
+		if (turn == 7) {
+			musicHandler.switchMusic(music.something);
+		}
+		if (turn == 9) {
+			musicHandler.switchMusic(music.motor);
+		}
       }
   		
   	  if (turn == 1 && activePlayer == 2 && gameSettings.hasStartingOptions) {
@@ -11459,6 +11448,9 @@ sf);
 
 
 var initialize = function() {
+	//music
+	musicHandler.switchMusic(music.shipment2);
+	
 	if (devMode) {
   		p1.shopPool = listOfPieces;
   		p1.scrap = 9999;
@@ -18752,6 +18744,9 @@ var handleAction = function(action) {
 			gameSettings = d;
 			initialize();
 			whereAt = "playing";
+		} else if (action.type === "setTimerSettings") {
+			var d = action.data;
+			gameTimer = d;
 		} else if (action.type === "movePiece") {
 			var d = action.data;
 			
@@ -19476,6 +19471,10 @@ var packSelect = function() {
 			
 			gameTimer.currentTime = gameTimer.timePerRound;
 			
+			if (isMultiplayer) {
+				send_action("setTimerSettings", gameTimer);
+			}
+			
 			initialize();
 			queueTransition(120, "playing");
 			
@@ -19487,7 +19486,13 @@ var packSelect = function() {
 var drawTimer = function() {
 	gameTimer.currentTime -= 1/60 * dt;
 	if (gameTimer.currentTime <= 0) {
-		endTurn();
+		if (!isMultiplayer) {
+			endTurn();
+		} else {
+			if (userPlayer == activePlayer) {
+				send_action("endTurn", {});
+			}
+		}
 	}
 	var xo = 420;
 	var yo = 35;
@@ -19550,6 +19555,9 @@ var loop = function() {
 	var dt = (Date.now() - lastTime) / (1000 / 60)
 		
 	lastTime = Date.now();
+	
+	//sound
+	musicHandler.handleMusic();
 	
 if (whereAt == "mainMenu") {
 	mainMenu();
